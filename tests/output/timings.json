@@ -1,0 +1,67 @@
+{
+  "bounds_contain_all_pixels": true,
+  "bounds_corrected_count": 7,
+  "component_pixels_identical": true,
+  "contours_identical": true,
+  "includes_candidate_generation": false,
+  "includes_deviation": false,
+  "includes_repair": false,
+  "measured_runs": 5,
+  "p95_method": "nearest rank",
+  "stats": {
+    "components_new": {
+      "max": 353.754,
+      "median": 351.819,
+      "min": 350.018,
+      "p95": 353.754,
+      "samples": [
+        350.018,
+        350.108,
+        351.819,
+        351.857,
+        353.754
+      ]
+    },
+    "components_old": {
+      "max": 595.236,
+      "median": 593.721,
+      "min": 591.876,
+      "p95": 595.236,
+      "samples": [
+        591.876,
+        593.378,
+        593.721,
+        594.273,
+        595.236
+      ]
+    },
+    "padding_cropped": {
+      "max": 7.494,
+      "median": 7.358,
+      "min": 7.325,
+      "p95": 7.494,
+      "samples": [
+        7.325,
+        7.34,
+        7.358,
+        7.366,
+        7.494
+      ]
+    },
+    "padding_full": {
+      "max": 213.384,
+      "median": 212.82,
+      "min": 212.6,
+      "p95": 213.384,
+      "samples": [
+        212.6,
+        212.642,
+        212.82,
+        212.952,
+        213.384
+      ]
+    }
+  },
+  "unit": "ms",
+  "warmup_runs": 1
+}

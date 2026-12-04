@@ -1,0 +1,16 @@
+{
+  "adaptive_resampling_ms": 0.316,
+  "adaptive_vertices": 50,
+  "alpha_mask_ms": 3.452,
+  "connected_components_ms": 604.019,
+  "contour_extraction_ms": 6.754,
+  "image_loading_ms": 12.018,
+  "padding_ms": 214.533,
+  "reference_vertices": 686,
+  "simplification_ms": 6.378,
+  "total_ms": 865.499,
+  "uniform_resampling_ms": 0.937,
+  "uniform_vertices": 62,
+  "validation_ms": 16.66,
+  "validation_valid": true
+}
