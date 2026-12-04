@@ -1,3 +1,4 @@
+@tool
 extends RefCounted
 
 const Validator = preload("contour_validator.gd")

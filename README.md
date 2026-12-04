@@ -1,6 +1,6 @@
 # Polygon Workshop — 核心算法原型
 
-Godot 4.7.2 / GDScript 项目。当前实现独立核心和 Headless 测试，不是可启用的编辑器插件；不会写入 Polygon2D、场景或源 PNG。
+Godot 4.7.2 / GDScript 项目，包含可启用的只读编辑器插件和独立核心算法。不会写入 Polygon2D、场景或源 PNG。
 
 ## 接口
 
@@ -32,7 +32,7 @@ Headless 回归脚本接受 PNG 文件、纹理像素点和输出 JSON 路径：
 
 ## 尚未完成
 
-现有轮廓匹配、严格 Hausdorff 距离及完整局部修复策略；可复用的场景读取；插件入口、编辑器预览、Polygon2D 适配、安全应用与 Undo/Redo；更全面的真实图片和自动化测试。下一步先补齐误差与边界测试、降低大图开销，再增加只读编辑器预览，最后实现带兼容性检查和原生撤销事务的安全应用。
+现有轮廓匹配、严格 Hausdorff 距离及完整局部修复策略；可复用的场景读取；安全应用与 Undo/Redo；更全面的真实图片和自动化测试。下一步先补齐误差与边界测试、降低大图开销，再增加只读编辑器预览，最后实现带兼容性检查和原生撤销事务的安全应用。
 
 
 ## 第二阶段接口与限制
@@ -48,7 +48,7 @@ Headless 回归脚本接受 PNG 文件、纹理像素点和输出 JSON 路径：
 
 所有新输出位于 `tests/output/`。`scan_real.gd` 执行 5×5×6×4 = 600 组 NearArm 扫描，逐候选验证覆盖、侵入、自交和双向近似偏差；扫描使用偏差上限 3 px、采样间距 2 px，并以采样最大值加 1 px 上界决定是否通过。扫描阶段不启用局部修复，以便比较各模式原始质量；局部修复由自动化测试单独覆盖。`regression_quality.gd` 对所有组件执行独立回归；`benchmark.gd` 记录阶段耗时；`render_scan.gd` 生成使用真实贴图的六种视图，颜色：蓝色普通边、黄色短于 5 px、红色长于 30 px、白点为顶点、洋红色为未覆盖的目标像素。可加 `--indices` 或 `--lengths` 显示标记。显示标签可能重叠，尤其是密集参考轮廓。
 
-测试报告含输入素材绝对路径。扫描输出中的 `original` 是以当前容差简化后的输入轮廓，不是原场景手工绘制的轮廓。测试生成图像中的 `manual` 才是场景原始轮廓。相同参数并不适合所有素材，需针对每个组件独立验证。当前无编辑器 UI、Polygon2D 写入、Undo/Redo、蒙皮或网格生成。
+测试报告含输入素材绝对路径。扫描输出中的 `original` 是以当前容差简化后的输入轮廓，不是原场景手工绘制的轮廓。测试生成图像中的 `manual` 才是场景原始轮廓。相同参数并不适合所有素材，需针对每个组件独立验证。上述为第二阶段基线；当前已增加只读编辑器 UI，仍无 Polygon2D 写入、Undo/Redo、蒙皮或网格生成。
 
 运行示例（将路径替换为实际素材）：
 
@@ -77,3 +77,38 @@ IMAGE='/Users/yanjun/文档/PaperStudio/PaperAssets/Godot/asset-workshop-2/asset
 `contour_cache` 拥有独立的图像快照，按 threshold 清除全量下游缓存，按组件和 padding 缓存安全参考，按 tolerance、保护点及误差上限缓存安全简化；改变间距或模式复用分析、参考与简化，仍重新校验候选。缓存结果按只读使用；替换源图必须调用 `set_image`。无全局单例或后台并发。
 
 重复性能比较的入口为 `tests/performance_phase3.gd`：预热 1 次、成对运行 5 次、P95 使用 nearest-rank。`tests/baseline_connected.gd` 保留旧实现，仅用于测试对照。时间不包含偏差、修复和候选生成。采样数较少，P95 等于本次最大值，不应解释为稳态性能保证。
+
+
+## 第四阶段：安装和使用只读编辑器插件
+
+### 安装与启用
+
+1. 本测试项目默认启用插件。复制安装到其他 Godot 4.7.2 项目时，将整个 `addons/polygon_workshop/` 目录复制到目标项目相同路径。
+2. 在 Godot 中打开目标项目，进入 **Project → Project Settings → Plugins**，启用 **Polygon Workshop**。插件不依赖测试工程、绝对路径或特定节点名称。
+3. 在场景树中选择一个 `Polygon2D`，在右侧 **Polygon Workshop** Dock 点击 **Open Workshop**。本项目可打开 `tests/fixtures/workshop_fixture.tscn` 并选择 `NearArm_Skinned` 测试。
+4. 使用 **Match Existing Polygon**、在贴图上点击，或将 Selection 切换为 Rectangle Selection 后拖拽选区。矩形包含多个区域时，在 Component ID 列表中明确选择；选区仅用于识别，不裁切组件。
+5. 调整参数后点击 **Generate Preview**。鼠标滚轮围绕光标缩放，中键拖动平移；可使用 Fit Texture、Fit Component 和 100% 重置视图。图层开关仅影响绘制。
+6. 验证面板显示采样模式、覆盖率、偏差、回退和耗时。可选择导出轮廓 JSON、`PackedVector2Array` 文本、统计 JSON 或纹理坐标下的轮廓 PNG。导出结果仅用于诊断，不能直接覆盖已蒙皮节点。
+
+**Apply 始终禁用。** 即使几何预览状态通过，也未开放场景写入。预览 PNG 是原始纹理加生成轮廓，不是编辑器窗口截图。
+
+### 支持范围和限制
+
+- 纹理必须能通过 `Texture2D.get_image()` 读取，且 Image 尺寸与纹理尺寸一致；`AtlasTexture`、`ViewportTexture` 不支持。原图不被修改。
+- 对默认纹理变换、无内部顶点及无自定义网格拓扑的节点，显式 UV 与 polygon 顶点数量一致时用 UV 绘制纹理坐标轮廓；无 UV 时使用 polygon 坐标，但要求 polygon offset 为零。非默认 texture_offset/rotation/scale、内部顶点、自定义拓扑、UV 数量不符或 UV 超出纹理范围时，停止原轮廓匹配并提示；仍可点击或框选纹理独立预览。
+- 读取骨骼数量和权重状态；不设置 polygon、UV、骨骼、权重或场景属性。显示节点路径为相对当前场景根的路径。
+- 预览为手动生成；当前在编辑器主线程同步运行，大素材或 AUTO 可能暂时冻结 UI。切换参数会使旧预览失效；切换模式、间距可复用已有分析与参考缓存。请求编号拒绝已过期结果；未引入后台线程。
+- 当前没有未覆盖像素的逐点错误图层，也没有交互式保护顶点编辑；失败原因在统计面板显示，偏差最大采样点可单独显示。过期或失败的结果不会显示为可应用。
+- 0.25 px 精查使用 GDScript 标量计算；输入的 `Vector2` / `PackedVector2Array` 仍使用本机构建的存储精度。0.01 px 工程余量并非通用数值误差证明，接近阈值时显示警告。
+
+### 测试
+
+```sh
+GODOT=/Applications/Godot.app/Contents/MacOS/Godot
+PROJECT='/Users/yanjun/文档/godot/PolygonWorkshop'
+"$GODOT" --headless --path "$PROJECT" --script res://tests/run_tests.gd
+"$GODOT" --headless --editor --path "$PROJECT" --quit
+python3 "$PROJECT/tests/test_preview_protection.py"
+```
+
+测试场景使用原 PNG 的独立副本。`test_preview_protection.py` 比较预览前后原始 PNG、原始角色场景及测试夹具的 SHA-256，并运行窗口、四种模式和四种导出检查。该脚本的真实素材路径仅属于本机测试，不属于插件安装依赖。Headless 自动化不等同于所有 GUI 操作已人工验收。

@@ -1,3 +1,4 @@
+@tool
 extends RefCounted
 
 static func validate(poly: PackedVector2Array, size: Vector2i, target: Array = [], others: Array = [], threshold: float = 0.08, short_limit: float = 5.0, long_limit: float = 30.0) -> Dictionary:
@@ -94,11 +95,11 @@ static func _contains_pixel(poly: PackedVector2Array, pixel: Vector2i, bounds: R
 		rows[pixel.y] = {"crossings": crossings, "horizontal": horizontal}
 	var row: Dictionary = rows[pixel.y]
 	for segment in row.horizontal:
-		if x >= segment.x - 0.0000001 and x <= segment.y + 0.0000001:
+		if x >= segment.x and x <= segment.y:
 			return true
 	var right := 0
 	for cross_x in row.crossings:
-		if absf(cross_x - x) <= 0.0000001:
+		if cross_x == x:
 			return true
 		if cross_x > x:
 			right += 1

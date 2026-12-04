@@ -1,3 +1,4 @@
+@tool
 extends RefCounted
 
 # Samples each source edge with a maximum gap of spacing, in both directions.
@@ -61,3 +62,54 @@ static func validate_limit(a: PackedVector2Array, b: PackedVector2Array, limit: 
 			return last
 	last["status"] = "inconclusive"
 	return last
+
+# Uses GDScript scalar floats for interpolation and point-to-segment distance;
+# input vertices remain limited by PackedVector2Array storage precision.
+static func measure_scalar(a: PackedVector2Array, b: PackedVector2Array, spacing: float) -> Dictionary:
+	if a.size() < 3 or b.size() < 3 or spacing <= 0:
+		return {"valid": false}
+	var ab := _scalar_directed(a, b, spacing)
+	var ba := _scalar_directed(b, a, spacing)
+	var worst: Dictionary = ab if ab.maximum >= ba.maximum else ba
+	return {"valid": true, "maximum": maxf(ab.maximum, ba.maximum), "mean": (ab.sum + ba.sum) / (ab.count + ba.count), "sampling_spacing": spacing, "maximum_error_bound": spacing / 2.0, "maximum_point": worst.maximum_point, "nearest_point": worst.nearest_point, "direction": "reference_to_candidate" if ab.maximum >= ba.maximum else "candidate_to_reference", "method": "bidirectional scalar point-to-segment samples"}
+
+static func _scalar_directed(a: PackedVector2Array, b: PackedVector2Array, spacing: float) -> Dictionary:
+	var maximum := 0.0
+	var total := 0.0
+	var count := 0
+	var max_point := [0.0, 0.0]
+	var nearest_point := [0.0, 0.0]
+	for i in range(a.size()):
+		var p := a[i]
+		var q := a[(i + 1) % a.size()]
+		var dx: float = float(q.x) - float(p.x)
+		var dy: float = float(q.y) - float(p.y)
+		var steps := maxi(1, ceili(sqrt(dx * dx + dy * dy) / spacing))
+		for j in range(steps):
+			var x: float = float(p.x) + dx * j / steps
+			var y: float = float(p.y) + dy * j / steps
+			var best := INF
+			var nx := 0.0
+			var ny := 0.0
+			for k in range(b.size()):
+				var start := b[k]
+				var end := b[(k + 1) % b.size()]
+				var ex: float = float(end.x) - float(start.x)
+				var ey: float = float(end.y) - float(start.y)
+				var len2: float = ex * ex + ey * ey
+				var t := clampf(((x - float(start.x)) * ex + (y - float(start.y)) * ey) / len2, 0.0, 1.0) if len2 > 0.0 else 0.0
+				var tx: float = float(start.x) + t * ex
+				var ty: float = float(start.y) + t * ey
+				var distance: float = (x - tx) ** 2 + (y - ty) ** 2
+				if distance < best:
+					best = distance
+					nx = tx
+					ny = ty
+			var d := sqrt(best)
+			if d > maximum:
+				maximum = d
+				max_point = [x, y]
+				nearest_point = [nx, ny]
+			total += d
+			count += 1
+	return {"maximum": maximum, "sum": total, "count": count, "maximum_point": max_point, "nearest_point": nearest_point}

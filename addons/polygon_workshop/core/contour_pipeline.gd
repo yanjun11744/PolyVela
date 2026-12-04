@@ -1,3 +1,4 @@
+@tool
 extends RefCounted
 
 const AlphaMask = preload("alpha_mask.gd")

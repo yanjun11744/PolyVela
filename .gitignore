@@ -1,0 +1,4 @@
+/.godot/
+*.gd.uid
+*.import
+tests/output/portability/

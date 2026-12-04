@@ -1,0 +1,56 @@
+{
+  "actual_mode": "adaptive",
+  "component_id": 2,
+  "coordinate_system": "texture pixels",
+  "deviation": {
+    "direction": "reference_to_candidate",
+    "limit": 3.0,
+    "maximum": 2.182820573927,
+    "maximum_error_bound": 0.5,
+    "maximum_point": [
+      197.0,
+      882.0
+    ],
+    "mean": 0.521287583811183,
+    "method": "bidirectional edge sampling; point-to-segment",
+    "nearest_point": [
+      194.882354736328,
+      881.470581054688
+    ],
+    "sampling_spacing": 1.0,
+    "status": "pass",
+    "upper_bound": 2.682820573927,
+    "valid": true
+  },
+  "fallback": false,
+  "numeric_uncertainty": "Floating-point rounding is not bounded; 0.01 px is an engineering margin, not a proof.",
+  "preview_status": "PREVIEW_VALID",
+  "repair_iterations": 0,
+  "requested_mode": "auto",
+  "validation": {
+    "alpha_threshold": 0.08,
+    "area": 36202.0,
+    "average_edge": 17.9397653198242,
+    "coverage": 1.0,
+    "edge_length_coefficient_of_variation": 0.211696396981989,
+    "edge_length_standard_deviation": 3.79778368090922,
+    "edge_stddev": 3.79778368090922,
+    "errors": [],
+    "foreign_pixel_count": 0,
+    "long_edge_count": 0,
+    "max_edge": 22.3886127471924,
+    "max_edge_length": 22.3886127471924,
+    "mean_edge_length": 17.9397653198242,
+    "median_edge_length": 18.0727128982544,
+    "min_edge": 12.5099964141846,
+    "min_edge_length": 12.5099964141846,
+    "perimeter": 896.988265991211,
+    "short_edge_count": 0,
+    "signed_area": 36202.0,
+    "target_pixel_coverage": 1.0,
+    "uncovered_pixel_count": 0,
+    "valid": true,
+    "vertex_count": 50,
+    "warnings": []
+  }
+}

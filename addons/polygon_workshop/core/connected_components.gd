@@ -1,3 +1,4 @@
+@tool
 extends RefCounted
 
 # Four-connected components, in top-to-bottom, left-to-right discovery order.

@@ -1,3 +1,4 @@
+@tool
 extends RefCounted
 
 # Alpha is strictly greater than the threshold, matching BitMap's API.

@@ -1,3 +1,4 @@
+@tool
 extends RefCounted
 
 static func subdivide(poly: PackedVector2Array, max_length: float) -> PackedVector2Array:

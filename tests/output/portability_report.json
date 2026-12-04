@@ -1,0 +1,12 @@
+{
+  "result": {
+    "disabled": true,
+    "dock_count": 1,
+    "initial": true,
+    "reenabled": true,
+    "repeated": true
+  },
+  "exit_code": 0,
+  "stderr": "",
+  "valid": true
+}

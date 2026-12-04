@@ -1,3 +1,4 @@
+@tool
 extends RefCounted
 
 const Resampler = preload("contour_resampler.gd")

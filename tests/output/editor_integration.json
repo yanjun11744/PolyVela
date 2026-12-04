@@ -1,0 +1,153 @@
+{
+  "checks": 41,
+  "component3_preview": {
+    "direction": "reference_to_candidate",
+    "limit": 3.0,
+    "maximum": 2.49874528707011,
+    "maximum_error_bound": 0.125,
+    "maximum_point": [
+      561.0,
+      864.0
+    ],
+    "mean": 0.366809911950098,
+    "method": "bidirectional scalar point-to-segment samples",
+    "nearest_point": [
+      563.464452514045,
+      863.587444772578
+    ],
+    "sampling_spacing": 0.25,
+    "status": "pass",
+    "upper_bound": 2.62374528707011,
+    "valid": true
+  },
+  "component3_scalar": {
+    "direction": "reference_to_candidate",
+    "maximum": 2.49874528707011,
+    "maximum_error_bound": 0.125,
+    "maximum_point": [
+      561.0,
+      864.0
+    ],
+    "mean": 0.366809911950098,
+    "method": "bidirectional scalar point-to-segment samples",
+    "nearest_point": [
+      563.464452514045,
+      863.587444772578
+    ],
+    "sampling_spacing": 0.25,
+    "valid": true
+  },
+  "engineering_margin": 0.01,
+  "failures": 0,
+  "modes": {
+    "adaptive": {
+      "actual_mode": "adaptive",
+      "deviation": {
+        "direction": "reference_to_candidate",
+        "limit": 3.0,
+        "maximum": 2.182820573927,
+        "maximum_error_bound": 0.5,
+        "maximum_point": [
+          197.0,
+          882.0
+        ],
+        "mean": 0.521287583811183,
+        "method": "bidirectional edge sampling; point-to-segment",
+        "nearest_point": [
+          194.882354736328,
+          881.470581054688
+        ],
+        "sampling_spacing": 1.0,
+        "status": "pass",
+        "upper_bound": 2.682820573927,
+        "valid": true
+      },
+      "ms": 942,
+      "status": "PREVIEW_VALID",
+      "valid": true,
+      "vertices": 50
+    },
+    "auto": {
+      "actual_mode": "adaptive",
+      "deviation": {
+        "direction": "reference_to_candidate",
+        "limit": 3.0,
+        "maximum": 2.182820573927,
+        "maximum_error_bound": 0.5,
+        "maximum_point": [
+          197.0,
+          882.0
+        ],
+        "mean": 0.521287583811183,
+        "method": "bidirectional edge sampling; point-to-segment",
+        "nearest_point": [
+          194.882354736328,
+          881.470581054688
+        ],
+        "sampling_spacing": 1.0,
+        "status": "pass",
+        "upper_bound": 2.682820573927,
+        "valid": true
+      },
+      "ms": 3275,
+      "status": "PREVIEW_VALID",
+      "valid": true,
+      "vertices": 50
+    },
+    "preserve": {
+      "actual_mode": "preserve",
+      "deviation": {
+        "direction": "reference_to_candidate",
+        "limit": 3.0,
+        "maximum": 1.4666886981841,
+        "maximum_error_bound": 1.0,
+        "maximum_point": [
+          285.0,
+          610.0
+        ],
+        "mean": 0.427155327258051,
+        "method": "bidirectional edge sampling; point-to-segment",
+        "nearest_point": [
+          283.668304443359,
+          610.614624023438
+        ],
+        "sampling_spacing": 2.0,
+        "status": "pass",
+        "upper_bound": 2.4666886981841,
+        "valid": true
+      },
+      "ms": 1724,
+      "status": "PREVIEW_VALID",
+      "valid": true,
+      "vertices": 44
+    },
+    "uniform": {
+      "actual_mode": "uniform",
+      "deviation": {
+        "direction": "reference_to_candidate",
+        "limit": 3.0,
+        "maximum": 2.08074189819973,
+        "maximum_error_bound": 0.5,
+        "maximum_point": [
+          159.0,
+          930.0
+        ],
+        "mean": 0.461692211465735,
+        "method": "bidirectional edge sampling; point-to-segment",
+        "nearest_point": [
+          158.237289428711,
+          928.064086914062
+        ],
+        "sampling_spacing": 1.0,
+        "status": "pass",
+        "upper_bound": 2.58074189819973,
+        "valid": true
+      },
+      "ms": 1673,
+      "status": "PREVIEW_VALID",
+      "valid": true,
+      "vertices": 62
+    }
+  },
+  "scalar_note": "GDScript scalar arithmetic; stored Vector2 coordinates remain float precision; margin is not a proof."
+}

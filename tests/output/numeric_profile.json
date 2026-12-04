@@ -1,0 +1,17 @@
+{
+  "godot": {
+    "build": "official",
+    "hash": "ed1daf0bf001b61586d9930840f2f1394092c079",
+    "hex": 263938,
+    "major": 4,
+    "minor": 7,
+    "patch": 2,
+    "status": "stable",
+    "string": "4.7.2-stable (official)",
+    "timestamp": 0
+  },
+  "note": "Observed representation for this build, not a proof of all numeric error bounds.",
+  "packed_delta": 0.0,
+  "scalar_delta": 0.000000000931322574615479,
+  "vector_delta": 0.0
+}

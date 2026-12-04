@@ -1,3 +1,4 @@
+@tool
 extends RefCounted
 
 const Pipeline = preload("contour_pipeline.gd")
