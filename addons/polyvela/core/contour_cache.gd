@@ -52,7 +52,7 @@ func get_simplification(id: int, padding: int, tolerance: float, protected: Pack
 func generate(id: int, padding: int, mode: String, options: Dictionary = {}) -> Dictionary:
 	var ref := get_reference(id, padding)
 	if not ref.valid:
-		return {"valid": false, "can_apply": false, "status": "FAILED", "errors": ref.errors}
+		return {"valid": false, "can_apply": false, "status": "FAILED", "errors": ref.errors, "conflict_component_id": ref.get("conflict_component_id", -1), "conflict_component_pixels": ref.get("conflict_component_pixels", 0), "conflict_pixel": ref.get("conflict_pixel", Vector2i(-1, -1))}
 	var simplified := get_simplification(id, padding, options.get("tolerance", 1.5), options.get("protected", PackedVector2Array()), options.get("max_error", 3.0))
 	if not simplified.valid:
 		return {"valid": false, "can_apply": false, "status": "FAILED", "errors": ["Simplification failed."]}

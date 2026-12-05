@@ -3,6 +3,8 @@ extends Window
 signal language_changed(choice: String)
 signal texture_requested(resource: Resource)
 signal preview_event(kind: String, result: Dictionary)
+signal components_changed
+signal component_selected(id: int)
 const Preview = preload("preview_controller.gd")
 const TextureView = preload("texture_viewport.gd")
 const PreviewWorker = preload("preview_worker.gd")
@@ -633,6 +635,7 @@ func _refresh_components() -> void:
 			component_list.add_icon_item(_component_thumbnails[c.id], "%s %d — %d px" % [locale.text("Component"), c.id, c.pixel_count], c.id)
 	_set_component_selection(controller.component_id)
 	_refreshing = false
+	components_changed.emit()
 	viewport.queue_redraw()
 
 func _component_thumbnail(source: Image, component: Dictionary) -> Texture2D:
@@ -666,6 +669,7 @@ func _set_component_selection(id: int) -> void:
 			component_list.select(i)
 			break
 	viewport.selected_id = id
+	component_selected.emit(id)
 
 func _component_changed(index: int) -> void:
 	if _refreshing: return
@@ -675,6 +679,7 @@ func _component_changed(index: int) -> void:
 	_schedule_live()
 	_clear_generated()
 	viewport.selected_id = controller.component_id
+	component_selected.emit(controller.component_id)
 	viewport.queue_redraw()
 
 func _point_selected(point: Vector2i) -> void:
@@ -731,6 +736,7 @@ func _parameter_changed(value: float, key: String) -> void:
 		controller.component_data = []
 		viewport.components = []
 		component_list.clear()
+		components_changed.emit()
 		_start_analysis()
 	elif key == "area":
 		controller.minimum_area = int(value)
@@ -833,6 +839,17 @@ func _generate() -> void:
 	if summary != null: summary.text = stats.text
 	worker.submit(request)
 
+func _preview_error_message(result: Dictionary) -> String:
+	var errors: Array = result.get("errors", [])
+	if errors.has("Padding touches another component."):
+		var pixels: int = result.get("conflict_component_pixels", 0)
+		if pixels > 0 and pixels < controller.minimum_area:
+			return locale.text("Padding reaches a separate %d-pixel area. Reduce padding and generate again.") % pixels
+		return locale.text("Padding touches another component. Reduce padding and generate the preview again.")
+	var message := locale.text("Preview failed; open diagnostics.")
+	if not errors.is_empty(): message += "\n" + "; ".join(errors)
+	return message
+
 func _preview_completed(token: int, result: Dictionary) -> void:
 	if token != controller.generation or node_ref == null or not is_instance_valid(node_ref.get_ref()):
 		return
@@ -866,8 +883,9 @@ func _preview_completed(token: int, result: Dictionary) -> void:
 	if not result.valid:
 		_set_status_icon("StatusError")
 		preview_event.emit("failed", result)
-		if summary != null: summary.text = locale.text("Preview failed; previous contour is outdated.")
-		stats.text = locale.text("Preview failed; previous contour is outdated.") + "\n" + str(result.get("errors", result.get("fallback_reason", "Unknown error"))) + "\n" + str(result.get("candidates", []))
+		var explanation := _preview_error_message(result)
+		if summary != null: summary.text = explanation
+		stats.text = explanation + "\n" + str(result.get("errors", result.get("fallback_reason", "Unknown error"))) + "\n" + str(result.get("candidates", []))
 		return
 	# Keep UI-owned arrays independent of the worker's cached geometry.
 	viewport.generated = result.polygon.duplicate()

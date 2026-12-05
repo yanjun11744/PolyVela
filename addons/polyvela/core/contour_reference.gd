@@ -29,7 +29,7 @@ static func prepare(analysis: Dictionary, id: int, padding: int = 3) -> Dictiona
 			for p in component.pixels:
 				others.append(p)
 				if crop.has_point(p) and grown.get_bitv(p - crop.position):
-					return {"valid": false, "errors": ["Padding touches another component."], "can_apply": false}
+					return {"valid": false, "errors": ["Padding touches another component."], "can_apply": false, "conflict_component_id": component.id, "conflict_component_pixels": component.pixel_count, "conflict_pixel": p}
 	var extracted := Pipeline._extract(grown, local_rect, 0.0)
 	if extracted.size() != 1:
 		return {"valid": false, "errors": ["Unsupported hole or multiple contour islands."], "can_apply": false}

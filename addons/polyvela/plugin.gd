@@ -16,6 +16,8 @@ var quick_mode: OptionButton
 var quick_mode_row: HBoxContainer
 var quick_padding: SpinBox
 var quick_spacing: SpinBox
+var quick_component: OptionButton
+var quick_component_row: HBoxContainer
 var quick_padding_row: HBoxContainer
 var quick_spacing_row: HBoxContainer
 var quick_padding_label: Label
@@ -86,6 +88,11 @@ func _enter_tree() -> void:
 	quick_spacing_row.add_child(quick_spacing_label)
 	quick_spacing_row.add_child(quick_spacing)
 	dock.add_child(quick_spacing_row)
+	quick_component = OptionButton.new()
+	quick_component.fit_to_longest_item = false
+	quick_component.clip_text = true
+	quick_component.item_selected.connect(_quick_component_selected)
+	quick_component_row = _dock_row("Component ID", quick_component)
 	open_button = Button.new()
 	open_button.text = locale.text("Advanced Settings")
 	open_button.pressed.connect(_open_workshop)
@@ -109,6 +116,8 @@ func _enter_tree() -> void:
 	workshop.language_changed.connect(_language_changed)
 	workshop.texture_requested.connect(_texture_changed)
 	workshop.preview_event.connect(_quick_event)
+	workshop.components_changed.connect(_sync_components)
+	workshop.component_selected.connect(_sync_component_selection)
 	workshop.ready.connect(_bind_quick, CONNECT_ONE_SHOT)
 	add_child(workshop)
 	selection = EditorInterface.get_selection()
@@ -195,6 +204,7 @@ func _selection_changed() -> void:
 	quick_mode_row.visible = snapshot.get("valid", false)
 	quick_padding_row.visible = snapshot.get("valid", false)
 	quick_spacing_row.visible = snapshot.get("valid", false)
+	quick_component_row.visible = snapshot.get("valid", false)
 	quick_generate.visible = snapshot.get("valid", false)
 	quick_apply.visible = snapshot.get("valid", false)
 	quick_apply.disabled = true
@@ -205,8 +215,47 @@ func _selection_changed() -> void:
 		snapshot["path"] = str(root.get_path_to(node))
 	workshop.configure_write(root, get_undo_redo())
 	workshop.set_selection(node, snapshot, path)
+	_sync_components()
+	if snapshot.get("valid", false) and is_instance_valid(node) and not workshop.visible:
+		call_deferred("_analyze_for_selection", node.get_instance_id(), workshop._source_id)
 	if workshop.buttons.has("apply"):
 		quick_apply.text = workshop.buttons.apply.text
+
+func _analyze_for_selection(node_id: int, source_id: int) -> void:
+	var node := _selected_polygon()
+	if not is_instance_valid(node) or node.get_instance_id() != node_id or workshop._source_id != source_id or workshop.visible or not workshop.is_node_ready() or not workshop.controller.component_data.is_empty() or not _quick_stage.is_empty(): return
+	workshop._start_analysis()
+
+func _sync_components() -> void:
+	if not is_instance_valid(quick_component): return
+	quick_component.clear()
+	if is_instance_valid(workshop) and workshop.is_node_ready():
+		for i in range(workshop.component_list.item_count):
+			quick_component.add_icon_item(workshop.component_list.get_item_icon(i), workshop.component_list.get_item_text(i), workshop.component_list.get_item_id(i))
+	if quick_component.item_count == 0: quick_component.add_item(locale.text("None"), 2147483647)
+	_sync_component_selection(workshop.controller.component_id if is_instance_valid(workshop) else -1)
+
+func _sync_component_selection(id: int) -> void:
+	if not is_instance_valid(quick_component): return
+	var target := id if id >= 0 else 2147483647
+	for i in range(quick_component.item_count):
+		if quick_component.get_item_id(i) == target:
+			quick_component.select(i)
+			return
+
+func _quick_component_selected(index: int) -> void:
+	if _check_selected_state() or not is_instance_valid(workshop) or not workshop.is_node_ready(): return
+	var id := quick_component.get_item_id(index)
+	for i in range(workshop.component_list.item_count):
+		if workshop.component_list.get_item_id(i) == id:
+			workshop.component_list.select(i)
+			workshop._component_changed(i)
+			if id != 2147483647:
+				_quick_stage = ""
+				quick_status.text = locale.text("Component selected. Generate a preview to apply.")
+			else:
+				quick_status.text = locale.text("Select a component first.")
+			return
 
 func _texture_changed(resource: Resource) -> void:
 	if _syncing_texture: return
@@ -248,7 +297,7 @@ func _quick_generate() -> void:
 		workshop._match_existing()
 	else:
 		_quick_stage = "select"
-		quick_status.text = locale.text("Open the editor to select a component.")
+		quick_status.text = locale.text("Select a component first.")
 
 func _quick_event(kind: String, result: Dictionary) -> void:
 	if not is_instance_valid(quick_apply): return
@@ -266,7 +315,7 @@ func _quick_event(kind: String, result: Dictionary) -> void:
 				workshop._generate()
 			else:
 				_quick_stage = "select"
-				quick_status.text = locale.text("Open the editor to select a component.")
+				quick_status.text = locale.text("Select a component first.")
 	elif kind == "preview":
 		_quick_stage = ""
 		quick_apply.disabled = workshop.buttons.apply.disabled
@@ -275,7 +324,7 @@ func _quick_event(kind: String, result: Dictionary) -> void:
 	elif kind == "failed":
 		_quick_stage = ""
 		quick_apply.disabled = true
-		quick_status.text = locale.text("Preview failed; open diagnostics.")
+		quick_status.text = workshop._preview_error_message(result)
 
 func _quick_apply() -> void:
 	if _check_selected_state(): return
@@ -295,6 +344,7 @@ func _language_changed(choice: String) -> void:
 	quick_spacing_label.text = locale.text("Target spacing (px)")
 	texture_picker.tooltip_text = locale.text("Choose texture")
 	for i in range(4): quick_mode.set_item_text(i, locale.text(["Auto", "Preserve Shape", "Uniform", "Adaptive"][i]))
+	_sync_components()
 	if workshop.buttons.has("apply"): quick_apply.text = workshop.buttons.apply.text
 
 func _bind_quick() -> void:

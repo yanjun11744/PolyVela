@@ -67,9 +67,35 @@ func run() -> void:
   if plugin.workshop.component_list.get_item_id(i) == 1: index = i
  var available := index >= 0
  var thumbnail_visible: bool = available and plugin.workshop.component_list.get_item_icon(index) != null and plugin.workshop.component_list.get_item_icon(index).get_size() == Vector2(40, 40)
+ var dock_index := -1
+ for i in range(plugin.quick_component.item_count):
+  if plugin.quick_component.get_item_id(i) == 1: dock_index = i
+ var dock_thumbnail: bool = dock_index >= 0 and plugin.quick_component.get_item_icon(dock_index) == plugin.workshop.component_list.get_item_icon(index)
+ var head_index := -1
+ for i in range(plugin.quick_component.item_count):
+  if plugin.quick_component.get_item_id(i) == 3: head_index = i
+ if head_index >= 0:
+  plugin.quick_component.select(head_index)
+  plugin.quick_component.item_selected.emit(head_index)
+ var switch_only: bool = head_index >= 0 and plugin.quick_component.get_selected_id() == 3 and plugin.workshop.controller.component_id == 3 and plugin._quick_stage == ""
+ plugin.quick_generate.pressed.emit()
+ deadline = Time.get_ticks_msec() + 30000
+ while plugin._quick_stage != "" and Time.get_ticks_msec() < deadline: await get_tree().process_frame
+ var padding_explained: bool = head_index >= 0 and plugin.quick_component.get_selected_id() == 3 and plugin.quick_apply.disabled and plugin.quick_status.text == plugin.locale.text("Padding reaches a separate %d-pixel area. Reduce padding and generate again.") % 2
+ plugin.quick_padding.value = 1
+ plugin.quick_generate.pressed.emit()
+ deadline = Time.get_ticks_msec() + 30000
+ while plugin._quick_stage != "" and Time.get_ticks_msec() < deadline: await get_tree().process_frame
+ var head_at_one: bool = plugin.workshop.controller.result.get("valid", false) and plugin.workshop.controller.component_id == 3
+ plugin.quick_padding.value = 3
  if available:
-  plugin.workshop._component_changed(index)
+  plugin.quick_component.select(dock_index)
+  plugin.quick_component.item_selected.emit(dock_index)
   plugin.quick_generate.pressed.emit()
+ var dock_to_window: bool = plugin.workshop.controller.component_id == 1 and plugin.workshop.component_list.get_selected_id() == 1
+ plugin.workshop._set_component_selection(0)
+ var window_to_dock: bool = plugin.quick_component.get_selected_id() == 0
+ plugin.workshop._set_component_selection(1)
  deadline = Time.get_ticks_msec() + 30000
  while plugin.quick_apply.disabled and Time.get_ticks_msec() < deadline: await get_tree().process_frame
  var ready: bool = not plugin.quick_apply.disabled and not plugin.workshop.visible
@@ -104,7 +130,7 @@ func run() -> void:
  node.texture = null
  await get_tree().create_timer(0.7).timeout
  var texture_cleared: bool = plugin.texture_picker.edited_resource == null and plugin.workshop.viewport.texture == null and not plugin.workshop.controller.snapshot.get("valid", true) and plugin.quick_apply.disabled
- finish({"picker_visible":picker_visible,"stacked_buttons":stacked_buttons,"shared_style":shared_style,"input_expands":input_expands,"assigned":assigned,"undo_texture":undo_texture,"redo_texture":redo_texture,"needs_editor":needs_editor,"parameters_to_window":parameters_to_window,"parameters_to_dock":parameters_to_dock,"components":available,"thumbnail_visible":thumbnail_visible,"ready_without_window":ready,"applied":applied,"undo_polygon":undo_poly,"redo_polygon":redo_poly,"matched_existing":matched_existing,"window_picker":window_picker,"undo_window_texture":undo_window_texture,"skin_refreshed":skin_refreshed,"skin_cleared":skin_cleared,"texture_cleared":texture_cleared,"dock_skinned":dock_skinned,"dock_unskinned":dock_unskinned})
+ finish({"picker_visible":picker_visible,"stacked_buttons":stacked_buttons,"shared_style":shared_style,"input_expands":input_expands,"assigned":assigned,"undo_texture":undo_texture,"redo_texture":redo_texture,"needs_editor":needs_editor,"parameters_to_window":parameters_to_window,"parameters_to_dock":parameters_to_dock,"components":available,"thumbnail_visible":thumbnail_visible,"dock_thumbnail":dock_thumbnail,"dock_to_window":dock_to_window,"window_to_dock":window_to_dock,"switch_only":switch_only,"padding_explained":padding_explained,"head_at_one":head_at_one,"ready_without_window":ready,"applied":applied,"undo_polygon":undo_poly,"redo_polygon":redo_poly,"matched_existing":matched_existing,"window_picker":window_picker,"undo_window_texture":undo_window_texture,"skin_refreshed":skin_refreshed,"skin_cleared":skin_cleared,"texture_cleared":texture_cleared,"dock_skinned":dock_skinned,"dock_unskinned":dock_unskinned})
 func finish(data: Dictionary) -> void:
  var file := FileAccess.open("res://result.json",FileAccess.WRITE)
  file.store_string(JSON.stringify(data))
@@ -117,7 +143,7 @@ if first.returncode != 0: raise SystemExit(first.stderr)
 (root / 'project.godot').write_text('config_version=5\n[application]\nconfig/name="PolyVela Quick Test"\n[editor_plugins]\nenabled=PackedStringArray("res://addons/polyvela/plugin.cfg", "res://addons/quick_test/plugin.cfg")\n')
 run = subprocess.run([godot, '--headless', '--editor', '--path', str(root), '--quit-after', '6000'], capture_output=True, text=True, timeout=90)
 result = json.loads((root / 'result.json').read_text()) if (root / 'result.json').exists() else {}
-required = ['picker_visible','stacked_buttons','shared_style','input_expands','assigned','undo_texture','redo_texture','needs_editor','parameters_to_window','parameters_to_dock','components','thumbnail_visible','ready_without_window','applied','undo_polygon','redo_polygon','matched_existing','window_picker','undo_window_texture','skin_refreshed','skin_cleared','texture_cleared','dock_skinned','dock_unskinned']
+required = ['picker_visible','stacked_buttons','shared_style','input_expands','assigned','undo_texture','redo_texture','needs_editor','parameters_to_window','parameters_to_dock','components','thumbnail_visible','dock_thumbnail','dock_to_window','window_to_dock','switch_only','padding_explained','head_at_one','ready_without_window','applied','undo_polygon','redo_polygon','matched_existing','window_picker','undo_window_texture','skin_refreshed','skin_cleared','texture_cleared','dock_skinned','dock_unskinned']
 valid = run.returncode == 0 and all(result.get(key, False) for key in required) and 'SCRIPT ERROR' not in run.stderr and 'ERROR:' not in run.stderr
 (project / 'tests/output/editor_quick_report.json').write_text(json.dumps({'result': result, 'valid': valid, 'stderr': run.stderr, 'exit_code': run.returncode}, ensure_ascii=False, indent=2))
 print('Editor quick workflow:',result)
