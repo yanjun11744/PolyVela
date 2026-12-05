@@ -84,8 +84,12 @@ func run() -> void:
 	get_root().add_child(workshop)
 	await process_frame
 	workshop.set_selection(node, data, "")
-	check(workshop.buttons.generate != null and workshop.buttons.apply.disabled, "window controls created and apply disabled")
+	check(workshop.buttons.generate != null and workshop.buttons.apply.disabled and workshop.buttons.create.disabled, "window controls created and apply disabled")
 	workshop.activate_preview()
+	var analysis_deadline := Time.get_ticks_msec() + 30000
+	while workshop.controller.component_data.is_empty() and Time.get_ticks_msec() < analysis_deadline:
+		await process_frame
+	check(not workshop.controller.component_data.is_empty(), "background component analysis completes")
 	workshop.viewport.mapper.zoom = 0.5
 	workshop.viewport.mapper.pan = Vector2(20, 30)
 	var click := InputEventMouseButton.new()
@@ -129,7 +133,9 @@ func run() -> void:
 	workshop._match_existing()
 	check(workshop.controller.component_id == 2, "window matches existing polygon")
 	workshop._generate()
-	await process_frame
+	var deadline := Time.get_ticks_msec() + 30000
+	while workshop.controller.result.is_empty() and Time.get_ticks_msec() < deadline:
+		await process_frame
 	check(workshop.controller.result.get("valid", false) and workshop.viewport.generated.size() > 0, "window generates visible preview")
 	if workshop.controller.result.get("valid", false):
 		for export_index in range(4):

@@ -2,6 +2,7 @@
 extends Window
 const Preview = preload("preview_controller.gd")
 const TextureView = preload("texture_viewport.gd")
+const PreviewWorker = preload("preview_worker.gd")
 var controller = Preview.new()
 var viewport: Control
 var info: Label
@@ -18,6 +19,13 @@ var buttons := {}
 var node_ref: WeakRef
 var scene_path := ""
 var _refreshing := false
+var worker: Node
+var live_preview: CheckBox
+var debounce: Timer
+var _source_id := 0
+var _image_bytes := PackedByteArray()
+var _image_format := 0
+var _image_mipmaps := false
 
 func _ready() -> void:
 	hide()
@@ -26,8 +34,23 @@ func _ready() -> void:
 	min_size = Vector2i(760, 520)
 	close_requested.connect(_close_preview)
 	_build()
+	controller.async_components = true
+	worker = PreviewWorker.new()
+	worker.completed.connect(_preview_completed)
+	get_tree().root.call_deferred("add_child", worker)
+	debounce = Timer.new()
+	debounce.one_shot = true
+	debounce.wait_time = 0.25
+	debounce.timeout.connect(_generate)
+	add_child(debounce)
+
+func _exit_tree() -> void:
+	if is_instance_valid(worker):
+		worker.shutdown()
 
 func _close_preview() -> void:
+	if is_instance_valid(worker): worker.cancel()
+	if is_instance_valid(debounce): debounce.stop()
 	controller.invalidate()
 	_clear_generated()
 	hide()
@@ -122,12 +145,22 @@ func _build() -> void:
 	generate.pressed.connect(_generate)
 	bar.add_child(generate)
 	buttons["generate"] = generate
+	live_preview = CheckBox.new()
+	live_preview.text = "Live Preview"
+	live_preview.tooltip_text = "Debounced; old previews remain visible but cannot be applied."
+	bar.add_child(live_preview)
 	var apply := Button.new()
 	apply.text = "Apply (disabled)"
 	apply.disabled = true
 	apply.tooltip_text = "Scene writes and undo/redo are not available in this preview-only phase."
 	buttons["apply"] = apply
 	bar.add_child(apply)
+	var create := Button.new()
+	create.text = "Create New (locked)"
+	create.disabled = true
+	create.tooltip_text = "Scene writes remain locked until real-editor GUI and safety acceptance are complete."
+	buttons["create"] = create
+	bar.add_child(create)
 	export_select = OptionButton.new()
 	for text in ["Contour JSON", "PackedVector2Array text", "Statistics JSON", "Preview PNG"]: export_select.add_item(text)
 	bar.add_child(export_select)
@@ -170,6 +203,14 @@ func _spin(parent: Control, key: String, label_text: String, minimum: float, max
 	_add_row(parent, label_text, widget)
 
 func set_selection(node: Node, snapshot: Dictionary, edited_scene_path: String) -> void:
+	if is_instance_valid(worker): worker.cancel()
+	_source_id += 1
+	_image_bytes = PackedByteArray()
+	if snapshot.get("valid", false):
+		var image: Image = snapshot.image
+		_image_bytes = image.get_data()
+		_image_format = image.get_format()
+		_image_mipmaps = image.has_mipmaps()
 	node_ref = weakref(node) if is_instance_valid(node) else null
 	scene_path = edited_scene_path
 	controller.set_snapshot(snapshot)
@@ -187,13 +228,13 @@ func set_selection(node: Node, snapshot: Dictionary, edited_scene_path: String) 
 	stats.clear()
 	_update_info()
 	if snapshot.get("valid", false) and visible:
-		_refresh_components()
+		_start_analysis()
 		call_deferred("_fit_initial")
 	viewport.queue_redraw()
 
 func activate_preview() -> void:
 	if controller.snapshot.get("valid", false) and viewport.components.is_empty():
-		_refresh_components()
+		_start_analysis()
 	_fit_initial()
 
 func _fit_initial() -> void:
@@ -288,15 +329,20 @@ func _parameter_changed(value: float, key: String) -> void:
 	if _refreshing: return
 	if key == "alpha":
 		controller.set_threshold(value)
-		_refresh_components()
+		controller.component_data = []
+		viewport.components = []
+		component_list.clear()
+		_start_analysis()
 	elif key == "area":
 		controller.minimum_area = int(value)
 		if controller.component_id >= 0:
 			var components := controller.components()
 			if components[controller.component_id].pixel_count < controller.minimum_area: controller.component_id = -1
 		_refresh_components()
-	controller.invalidate()
-	_clear_generated()
+	if key != "alpha":
+		controller.invalidate()
+		stats.text = "Preview outdated. Generate a new preview before applying."
+		_schedule_live()
 
 func _mode_changed(index: int) -> void:
 	if rows.is_empty(): return
@@ -305,7 +351,12 @@ func _mode_changed(index: int) -> void:
 	rows["Min spacing target (px)"].visible = index == 0 or index == 3
 	rows["Curvature sensitivity"].visible = index == 0 or index == 3
 	controller.invalidate()
-	_clear_generated()
+	if stats != null: stats.text = "Preview outdated. Generate a new preview before applying."
+	_schedule_live()
+
+func _schedule_live() -> void:
+	if is_instance_valid(live_preview) and live_preview.button_pressed and is_instance_valid(debounce) and controller.component_id >= 0:
+		debounce.start()
 
 func _display_changed(value: bool, property: String) -> void:
 	viewport.set(property, value)
@@ -333,9 +384,19 @@ func _reset() -> void:
 	controller.minimum_area = 10
 	controller.set_threshold(0.08)
 	controller.invalidate()
-	_refresh_components()
+	controller.component_data = []
+	viewport.components = []
 	_mode_changed(0)
+	_start_analysis()
 	_clear_generated()
+
+func _start_analysis() -> void:
+	if not is_instance_valid(worker) or not controller.snapshot.get("valid", false): return
+	controller.invalidate()
+	var dimensions: Vector2i = controller.snapshot.texture_size
+	var request := {"kind": "analysis", "generation": controller.generation, "source_id": _source_id, "width": dimensions.x, "height": dimensions.y, "mipmaps": _image_mipmaps, "format": _image_format, "bytes": _image_bytes, "threshold": controller.threshold}
+	if stats != null: stats.text = "Analyzing texture in background…"
+	worker.submit(request)
 
 func _generate() -> void:
 	if node_ref == null or not is_instance_valid(node_ref.get_ref()):
@@ -345,22 +406,27 @@ func _generate() -> void:
 		stats.text = "Select a component first."
 		return
 	controller.invalidate()
-	var token: int = controller.generation
-	stats.text = "Generating preview on the editor thread… Large images may take several seconds."
-	buttons.generate.disabled = true
-	call_deferred("_generate_deferred", token)
-
-func _generate_deferred(token: int) -> void:
-	if token != controller.generation or node_ref == null or not is_instance_valid(node_ref.get_ref()):
-		buttons.generate.disabled = false
-		return
 	var modes := ["auto", "preserve", "uniform", "adaptive"]
 	var options := {"spacing": spin.spacing.value, "count": int(spin.count.value), "min_spacing": spin.minimum.value, "max_edge": spin.maximum.value, "sensitivity": spin.sensitivity.value, "max_error": spin.error.value, "tolerance": spin.tolerance.value, "threshold": controller.threshold}
-	var result: Dictionary = controller.generate(modes[mode_select.selected], int(spin.padding.value), options, token)
-	buttons.generate.disabled = false
-	if result.get("stale", false): return
+	var size: Vector2i = controller.snapshot.texture_size
+	var request := {"generation": controller.generation, "source_id": _source_id, "width": size.x, "height": size.y, "mipmaps": _image_mipmaps, "format": _image_format, "bytes": _image_bytes, "component_id": controller.component_id, "node_id": node_ref.get_ref().get_instance_id(), "threshold": controller.threshold, "mode": modes[mode_select.selected], "padding": int(spin.padding.value), "options": options}
+	stats.text = "Generating preview… Previous contour, if shown, is outdated."
+	worker.submit(request)
+
+func _preview_completed(token: int, result: Dictionary) -> void:
+	if token != controller.generation or node_ref == null or not is_instance_valid(node_ref.get_ref()):
+		return
+	if result.get("kind", "") == "analysis":
+		if result.valid:
+			controller.component_data.assign(result.components)
+			_refresh_components()
+			stats.text = "Texture analyzed. Select a component."
+		else:
+			stats.text = "Texture analysis failed: " + result.get("error", "unknown error")
+		return
+	controller.result = result
 	if not result.valid:
-		stats.text = "PREVIEW_INVALID\n" + str(result.get("errors", result.get("fallback_reason", "Unknown error"))) + "\n" + str(result.get("candidates", []))
+		stats.text = "PREVIEW_INVALID — previous contour, if shown, is stale\n" + str(result.get("errors", result.get("fallback_reason", "Unknown error"))) + "\n" + str(result.get("candidates", []))
 		return
 	viewport.generated = result.polygon
 	viewport.reference = result.reference

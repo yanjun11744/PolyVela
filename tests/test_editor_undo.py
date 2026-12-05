@@ -1,0 +1,77 @@
+"""Exercise the real EditorUndoRedoManager in an isolated temporary project."""
+import json, shutil, subprocess
+from pathlib import Path
+project = Path(__file__).resolve().parent.parent
+root = project / 'tests/output/editor_undo_project'
+if root.exists(): shutil.rmtree(root)
+(root/'addons').mkdir(parents=True)
+shutil.copytree(project/'addons/polygon_workshop', root/'addons/polygon_workshop', ignore=shutil.ignore_patterns('*.uid','*.import'))
+test = root/'addons/undo_test'
+test.mkdir()
+(test/'plugin.cfg').write_text('[plugin]\nname="Undo Test"\ndescription="Temporary editor transaction test"\nauthor="Test"\nversion="1"\nscript="plugin.gd"\n')
+(root/'project.godot').write_text('config_version=5\n[application]\nconfig/name="Isolated Editor Undo Test"\n[editor_plugins]\nenabled=PackedStringArray("res://addons/undo_test/plugin.cfg")\n')
+(root/'edit.tscn').write_text('[gd_scene format=3]\n\n[node name="Root" type="Node2D"]\n\n[node name="Target" type="Polygon2D" parent="."]\n')
+(test/'plugin.gd').write_text('''@tool
+extends EditorPlugin
+const Snapshot = preload("res://addons/polygon_workshop/adapters/polygon2d_snapshot.gd")
+const Writer = preload("res://addons/polygon_workshop/adapters/polygon2d_writer.gd")
+const Preview = preload("res://addons/polygon_workshop/editor/preview_controller.gd")
+func _enter_tree() -> void:
+\tcall_deferred("run")
+func run() -> void:
+\tEditorInterface.open_scene_from_path("res://edit.tscn")
+\tfor i in range(4): await get_tree().process_frame
+\tvar root := EditorInterface.get_edited_scene_root()
+\tif root == null:
+\t\twrite_report({"error": "scene did not open"})
+\t\treturn
+\tvar node: Polygon2D = root.get_node("Target")
+\tvar image := Image.create(48, 48, false, Image.FORMAT_RGBA8)
+\timage.fill(Color.TRANSPARENT)
+\timage.fill_rect(Rect2i(10,10,20,20), Color.WHITE)
+\tnode.texture = ImageTexture.create_from_image(image)
+\tnode.polygon = PackedVector2Array([Vector2(8,8),Vector2(32,8),Vector2(32,32),Vector2(8,32)])
+\tvar old_polygon := node.polygon.duplicate()
+\tvar old_uv := node.uv.duplicate()
+\tvar snap := Snapshot.capture(root,node)
+\tvar p = Preview.new()
+\tp.set_snapshot({"valid": true, "image": image, "node_id": node.get_instance_id()})
+\tp.component_id = 0
+\tp.invalidate()
+\tvar options := {"spacing": 8.0, "min_spacing": 5.0, "max_edge": 15.0, "max_error": 3.0, "tolerance": 1.5}
+\tvar preview: Dictionary = p.generate("uniform",2,options,p.generation)
+\tvar request := {"generation": p.generation, "component_id": 0, "padding": 2, "threshold": 0.08, "max_error": 3.0, "max_edge": 15.0, "spacing": 8.0, "min_spacing": 5.0, "tolerance": 1.5, "mode": "uniform"}
+\tvar prepared := Writer.prepare(root,node,snap,preview,request,request,"existing")
+\tif not prepared.valid:
+\t\twrite_report({"error": str(prepared)})
+\t\treturn
+\tvar manager := get_undo_redo()
+\tvar changed := Writer.apply_existing(manager,root,node,prepared,request)
+\tvar applied: bool = changed.valid and node.polygon == prepared.polygon and node.uv == prepared.uv
+\tvar id := manager.get_object_history_id(root)
+\tvar history := manager.get_history_undo_redo(id)
+\tvar undone: bool = history.undo() and node.polygon == old_polygon and node.uv == old_uv
+\tvar redone: bool = history.redo() and node.polygon == prepared.polygon and node.uv == prepared.uv
+\thistory.undo()
+\tvar next := Writer.prepare(root,node,snap,preview,request,request,"new")
+\tvar create := Writer.create_new(manager,root,node,next,request) if next.valid else {"valid": false}
+\tvar added: bool = create.valid and create.node.owner == root
+\tvar removed := false
+\tvar restored := false
+\tif create.valid:
+\t\tvar created: Node = create.node
+\t\tremoved = history.undo() and created.get_parent() == null
+\t\trestored = history.redo() and created.get_parent() == root and created.owner == root
+\twrite_report({"applied": applied, "undone": undone, "redone": redone, "added": added, "removed": removed, "restored": restored, "history_id": id})
+func write_report(data: Dictionary) -> void:
+\tvar f := FileAccess.open("res://result.json",FileAccess.WRITE)
+\tf.store_string(JSON.stringify(data))
+\tprint("EDITOR UNDO RESULT ", JSON.stringify(data))
+''')
+run = subprocess.run(['/Applications/Godot.app/Contents/MacOS/Godot','--headless','--editor','--path',str(root),'--quit-after','180'], capture_output=True,text=True)
+result = json.loads((root/'result.json').read_text()) if (root/'result.json').exists() else {}
+valid = run.returncode == 0 and all(result.get(k, False) for k in ['applied','undone','redone','added','removed','restored']) and 'SCRIPT ERROR' not in run.stderr and 'ERROR:' not in run.stderr
+(project/'tests/output/editor_undo_report.json').write_text(json.dumps({'result':result,'valid':valid,'stderr':run.stderr,'exit_code':run.returncode},indent=2))
+print('EditorUndoRedoManager:',result)
+print(run.stderr)
+raise SystemExit(0 if valid else 1)

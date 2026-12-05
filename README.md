@@ -79,7 +79,7 @@ IMAGE='/Users/yanjun/文档/PaperStudio/PaperAssets/Godot/asset-workshop-2/asset
 重复性能比较的入口为 `tests/performance_phase3.gd`：预热 1 次、成对运行 5 次、P95 使用 nearest-rank。`tests/baseline_connected.gd` 保留旧实现，仅用于测试对照。时间不包含偏差、修复和候选生成。采样数较少，P95 等于本次最大值，不应解释为稳态性能保证。
 
 
-## 第四阶段：安装和使用只读编辑器插件
+## 安装和使用编辑器插件（第五阶段开发中）
 
 ### 安装与启用
 
@@ -97,7 +97,7 @@ IMAGE='/Users/yanjun/文档/PaperStudio/PaperAssets/Godot/asset-workshop-2/asset
 - 纹理必须能通过 `Texture2D.get_image()` 读取，且 Image 尺寸与纹理尺寸一致；`AtlasTexture`、`ViewportTexture` 不支持。原图不被修改。
 - 对默认纹理变换、无内部顶点及无自定义网格拓扑的节点，显式 UV 与 polygon 顶点数量一致时用 UV 绘制纹理坐标轮廓；无 UV 时使用 polygon 坐标，但要求 polygon offset 为零。非默认 texture_offset/rotation/scale、内部顶点、自定义拓扑、UV 数量不符或 UV 超出纹理范围时，停止原轮廓匹配并提示；仍可点击或框选纹理独立预览。
 - 读取骨骼数量和权重状态；不设置 polygon、UV、骨骼、权重或场景属性。显示节点路径为相对当前场景根的路径。
-- 预览为手动生成；当前在编辑器主线程同步运行，大素材或 AUTO 可能暂时冻结 UI。切换参数会使旧预览失效；切换模式、间距可复用已有分析与参考缓存。请求编号拒绝已过期结果；未引入后台线程。
+- 默认手动生成，可选开启 Live Preview（250 ms 防抖）。图像数据在主线程复制后由受限后台工作线程计算，缓存归工作线程所有；参数变化使旧结果失效，工作期间保留并标记旧轮廓。图像提取和数据复制仍在主线程执行，真实 GUI 响应性尚待验收。
 - 当前没有未覆盖像素的逐点错误图层，也没有交互式保护顶点编辑；失败原因在统计面板显示，偏差最大采样点可单独显示。过期或失败的结果不会显示为可应用。
 - 0.25 px 精查使用 GDScript 标量计算；输入的 `Vector2` / `PackedVector2Array` 仍使用本机构建的存储精度。0.01 px 工程余量并非通用数值误差证明，接近阈值时显示警告。
 
@@ -112,3 +112,25 @@ python3 "$PROJECT/tests/test_preview_protection.py"
 ```
 
 测试场景使用原 PNG 的独立副本。`test_preview_protection.py` 比较预览前后原始 PNG、原始角色场景及测试夹具的 SHA-256，并运行窗口、四种模式和四种导出检查。该脚本的真实素材路径仅属于本机测试，不属于插件安装依赖。Headless 自动化不等同于所有 GUI 操作已人工验收。
+
+
+## 第五阶段状态与人工验收
+
+预览后台线程最多同时运行一个计算，待执行请求只保留最新一项；取消和关闭会使旧结果失效。窗口关闭或插件停用时，正在运行的计算完成后释放工作对象；编辑器进程最终关闭时为安全退出可能等待该任务完成。支持中键或 Space + 左键平移。
+
+写入相关的快照、兼容性检查和 Undo/Redo 事务目前仅供隔离测试：**Apply to Existing 和 Create New 均保持锁定**，直到完成真实 GUI 验收。禁止覆盖已蒙皮节点；在支持的默认坐标映射下，独立新节点的事务可保留静态变换和纹理，但不复制骨骼权重或动画姿势。复杂 UV、非默认纹理变换、内部顶点、自定义拓扑、顶点颜色、继承场景及动画场景采用保守拒绝。测试不是正式写入能力开放的许可。
+
+实际纹理过滤和任意浮点输入不存在通用严格误差证明；接近阈值的结果拒绝写入。预览和导出不会修改原角色场景或原 PNG。
+
+人工 GUI 验收：打开 `tests/fixtures/workshop_fixture.tscn`，选择 `NearArm_Skinned`；逐项检查 Dock、Open Workshop、真实纹理与原轮廓对齐、光标中心滚轮缩放、中键及 Space+左键平移、触控板、点选透明区与部件、矩形选择、Match Existing、四种模式与参数变化、图层、统计、窗口大小、关闭重开、切换场景、删除节点和禁用插件。生成过程中检查缩放和平移响应、旧结果标记和连续更改参数后的最新结果。另行验证 JSON、顶点和 PNG 导出，并记录真实编辑器截图。未完成前不得开放写入。
+
+新增隔离测试：
+
+```sh
+"$GODOT" --headless --path "$PROJECT" --script res://tests/test_preview_worker.gd
+"$GODOT" --headless --path "$PROJECT" --script res://tests/test_write_transactions.gd
+python3 "$PROJECT/tests/test_editor_undo.py"
+"$GODOT" --headless --path "$PROJECT" --script res://tests/performance_preview_worker.gd
+```
+
+性能测试的提交调用耗时不等于整个编辑器主线程阻塞时间；headless 帧数也不能替代真实鼠标交互测量。

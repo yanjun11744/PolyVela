@@ -12,10 +12,15 @@ var result := {}
 var generation := 0
 var threshold := 0.08
 var minimum_area := 10
+var async_components := false
+var component_data: Array[Dictionary] = []
+var image_hash := ""
 
 func clear() -> void:
 	generation += 1
 	snapshot = {}
+	image_hash = ""
+	component_data = []
 	component_id = -1
 	result = {}
 	cache = Cache.new()
@@ -24,6 +29,10 @@ func set_snapshot(value: Dictionary) -> void:
 	clear()
 	snapshot = value
 	if value.get("valid", false):
+		var context := HashingContext.new()
+		context.start(HashingContext.HASH_SHA256)
+		context.update(value.image.get_data())
+		image_hash = context.finish().hex_encode()
 		cache.set_image(value.image)
 		cache.set_threshold(threshold)
 
@@ -39,6 +48,8 @@ func set_threshold(value: float) -> void:
 		invalidate()
 
 func components() -> Array:
+	if async_components:
+		return component_data
 	if not snapshot.get("valid", false):
 		return []
 	return cache.analysis().get("components", [])
@@ -117,6 +128,16 @@ func generate(mode: String, padding: int, options: Dictionary, request_id: int) 
 			value["errors"] = ["High-precision observed deviation exceeds the configured limit."]
 	else:
 		value["preview_status"] = "PREVIEW_INVALID"
+	value["request_image_hash"] = image_hash
+	value["request_image_size"] = snapshot.image.get_size()
+	value["request_image_format"] = snapshot.image.get_format()
+	value["request_node_id"] = snapshot.get("node_id", 0)
+	value["request_threshold"] = threshold
+	value["request_generation"] = request_id
+	value["request_component"] = component_id
+	value["request_mode"] = mode
+	value["request_padding"] = padding
+	value["request_options"] = options.duplicate(true)
 	result = value
 	return value
 

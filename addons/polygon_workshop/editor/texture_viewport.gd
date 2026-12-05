@@ -30,6 +30,7 @@ var show_protected := true
 var show_errors := true
 var _panning := false
 var _selecting := false
+var _space_panning := false
 var _drag_start := Vector2.ZERO
 var _drag_end := Vector2.ZERO
 var _checker: ImageTexture
@@ -74,7 +75,11 @@ func _gui_input(event: InputEvent) -> void:
 		elif e.button_index == MOUSE_BUTTON_MIDDLE:
 			_panning = e.pressed
 		elif e.button_index == MOUSE_BUTTON_LEFT:
-			if e.pressed and selection_mode == 2:
+			if e.pressed and Input.is_key_pressed(KEY_SPACE):
+				_space_panning = true
+			elif not e.pressed and _space_panning:
+				_space_panning = false
+			elif e.pressed and selection_mode == 2:
 				_selecting = true
 				_drag_start = e.position
 				_drag_end = e.position
@@ -91,7 +96,7 @@ func _gui_input(event: InputEvent) -> void:
 				point_selected.emit(Vector2i(floori(p.x), floori(p.y)))
 	elif event is InputEventMouseMotion:
 		var e: InputEventMouseMotion = event
-		if _panning:
+		if _panning or _space_panning:
 			mapper.pan += e.relative
 			queue_redraw()
 		if _selecting:
