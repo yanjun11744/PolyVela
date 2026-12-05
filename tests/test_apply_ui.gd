@@ -77,6 +77,17 @@ func run() -> void:
  deadline = Time.get_ticks_msec() + 30000
  while window.controller.result.is_empty() and Time.get_ticks_msec() < deadline: await process_frame
  check(not window.buttons.apply.disabled, "compatible skinned source enables new polygon")
+ check(window.buttons.clear_apply.visible and not window.buttons.clear_apply.disabled, "explicit clear and apply offered for skinned polygon")
+ window.buttons.clear_apply.pressed.emit()
+ check(window.clear_skin_dialog.visible and skinned.get_bone_count() == 1 and skinned.polygon == old_polygon, "confirmation opens without modifying source")
+ window.clear_skin_dialog.confirmed.emit()
+ check(skinned.get_bone_count() == 0 and skinned.polygon != old_polygon, "confirmed action applies and clears bones")
+ check(undo.undo() and skinned.polygon == old_polygon and skinned.uv == old_uv and skinned.get_bone_count() == 1 and skinned.get_bone_weights(0) == weights, "undo restores original skin and geometry")
+ window.set_selection(skinned, Reader.read(skinned), "")
+ window.controller.component_id = 0
+ window._generate()
+ deadline = Time.get_ticks_msec() + 30000
+ while window.controller.result.is_empty() and Time.get_ticks_msec() < deadline: await process_frame
  window.buttons.apply.pressed.emit()
  var created := scene.get_node_or_null("Skinned_Contour") as Polygon2D
  check(created != null and created.get_bone_count() == 0 and skinned.polygon == old_polygon and skinned.get_bone_weights(0) == weights, "create keeps original skin and adds unskinned sibling")

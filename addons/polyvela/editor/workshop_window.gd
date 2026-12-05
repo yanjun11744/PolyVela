@@ -44,6 +44,9 @@ var file_dialog: FileDialog
 var spin := {}
 var rows := {}
 var buttons := {}
+var clear_skin_dialog: ConfirmationDialog
+var _clear_skin_request := {}
+var _clear_skin_node_id := 0
 var node_ref: WeakRef
 var scene_path := ""
 var _refreshing := false
@@ -331,6 +334,25 @@ func _build() -> void:
 	generate.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	side.add_child(generate)
 	buttons["generate"] = generate
+	var clear_apply := Button.new()
+	_localize(clear_apply, "Clear Bone Data and Apply")
+	clear_apply.visible = false
+	clear_apply.disabled = true
+	side.add_child(clear_apply)
+	buttons["clear_apply"] = clear_apply
+	clear_skin_dialog = ConfirmationDialog.new()
+	add_child(clear_skin_dialog)
+	clear_apply.pressed.connect(func() -> void:
+		if clear_apply.disabled: return
+		var selected: Node = node_ref.get_ref() if node_ref != null else null
+		if not is_instance_valid(selected): return
+		_clear_skin_node_id = selected.get_instance_id()
+		_clear_skin_request = generated_request.duplicate(true)
+		clear_skin_dialog.title = locale.text("Clear Bone Data and Apply")
+		clear_skin_dialog.dialog_text = locale.text("This removes the node's skeleton path and all stored bone weights before applying the contour. Undo restores them. Continue?")
+		clear_skin_dialog.popup_centered()
+	)
+	clear_skin_dialog.confirmed.connect(_confirm_clear_skin)
 	side.add_child(HSeparator.new())
 	var bar := HBoxContainer.new()
 	side.add_child(bar)
@@ -394,6 +416,12 @@ func _tool_button(parent: Control, label: String, action: String, icon_name: Str
 
 func _texture_picker_changed(resource: Resource) -> void:
 	if not _syncing_texture_picker: texture_requested.emit(resource)
+
+func _confirm_clear_skin() -> void:
+	var node: Node = node_ref.get_ref() if node_ref != null else null
+	if not is_instance_valid(node) or node.get_instance_id() != _clear_skin_node_id or generated_request != _clear_skin_request or buttons.clear_apply.disabled:
+		return
+	_apply_contour("clear_skin")
 
 func _sync_texture_picker() -> void:
 	if not is_instance_valid(texture_picker): return
@@ -509,6 +537,7 @@ func configure_write(root: Node, undo: Object) -> void:
 
 func set_selection(node: Node, snapshot: Dictionary, edited_scene_path: String) -> void:
 	if buttons.has("apply"): buttons.apply.disabled = true
+	if buttons.has("clear_apply"): buttons.clear_apply.disabled = true
 	write_baseline = {}
 	generated_request = {}
 	if is_instance_valid(worker): worker.cancel()
@@ -563,12 +592,14 @@ func _update_info() -> void:
 	_sync_texture_picker()
 	var data: Dictionary = controller.snapshot
 	if not data.get("valid", false):
+		if buttons.has("clear_apply"): buttons.clear_apply.visible = false
 		info.text = data.get("error", "Select exactly one Polygon2D in the editor.")
 		if summary != null: summary.text = locale.text("Choose a texture to begin.") if node_ref != null else locale.text("Select one Polygon2D.")
 		if safety_notice != null: safety_notice.text = ""
 		title = "PolyVela"
 		return
-	var skin := locale.text("Skinned node; an independent unskinned node would be created.") if data.get("bone_count", 0) > 0 or not data.get("skeleton", "").is_empty() else ""
+	var skin := _skin_notice(data.get("bone_count", 0), data.get("skeleton", ""))
+	if buttons.has("clear_apply"): buttons.clear_apply.visible = not skin.is_empty()
 	if safety_notice != null:
 		safety_notice.text = locale.text("Generate a valid preview before applying.") if writes_enabled else locale.text("Preview-only development version; scene writing is not available.")
 		if not skin.is_empty(): safety_notice.text += "  " + skin
@@ -577,6 +608,13 @@ func _update_info() -> void:
 	if texture_name.is_empty(): texture_name = data.texture.resource_name
 	title = "PolyVela — %s · %s · %d %s" % [data.name, texture_name, data.polygon.size(), locale.text("vertices")]
 	info.text = ""
+
+func _skin_notice(bone_count: int, skeleton: String) -> String:
+	if skeleton.is_empty() and bone_count > 0:
+		return locale.text("Skeleton path is empty, but %d bone entries remain. A separate unskinned node will be created.") % bone_count
+	if bone_count > 0 or not skeleton.is_empty():
+		return locale.text("Skinned node; an independent unskinned node would be created.")
+	return ""
 
 func _refresh_components() -> void:
 	if not controller.snapshot.get("valid", false): return
@@ -700,6 +738,7 @@ func _invalidate_preview() -> void:
 	_set_status_icon("")
 	preview_event.emit("invalidated", {})
 	if buttons.has("apply"): buttons.apply.disabled = true
+	if buttons.has("clear_apply"): buttons.clear_apply.disabled = true
 
 func _clear_generated() -> void:
 	if buttons.has("apply"): buttons.apply.disabled = true
@@ -817,6 +856,7 @@ func _preview_completed(token: int, result: Dictionary) -> void:
 func _refresh_write_state() -> void:
 	if not buttons.has("apply"): return
 	buttons.apply.disabled = true
+	buttons.clear_apply.disabled = true
 	if not writes_enabled:
 		if safety_notice != null: safety_notice.text = locale.text("Preview-only development version; scene writing is not available.")
 		return
@@ -827,16 +867,19 @@ func _refresh_write_state() -> void:
 		return
 	var intent := "new" if node.get_bone_count() > 0 or not node.skeleton.is_empty() else "existing"
 	var eligibility := Compatibility.check(root, node, write_baseline, controller.result, generated_request, generated_request)
+	buttons.clear_apply.visible = node.get_bone_count() > 0 or not node.skeleton.is_empty()
+	buttons.clear_apply.disabled = not eligibility.get("can_clear_skin_and_apply", false)
+	buttons.clear_apply.tooltip_text = "\n".join(eligibility.get("clear_skin_blocking_errors", [])) if buttons.clear_apply.disabled else locale.text("This removes the node's skeleton path and all stored bone weights before applying the contour. Undo restores them. Continue?")
 	var allowed: bool = eligibility.can_create_new_polygon if intent == "new" else eligibility.can_apply_to_existing
 	buttons.apply.disabled = not allowed
 	if safety_notice != null:
 		if allowed:
-			safety_notice.text = locale.text("Skinned node; an independent unskinned node would be created.") if intent == "new" else locale.text("Ready to apply; changes can be undone.")
+			safety_notice.text = _skin_notice(node.get_bone_count(), str(node.skeleton)) if intent == "new" else locale.text("Ready to apply; changes can be undone.")
 		else:
 			var reasons: Array = eligibility.get("create_blocking_errors", []) if intent == "new" else eligibility.get("blocking_errors", [])
 			safety_notice.text = locale.text("Cannot apply: ") + "; ".join(reasons)
 
-func _apply_contour() -> void:
+func _apply_contour(explicit_intent: String = "") -> void:
 	if not writes_enabled:
 		if summary != null: summary.text = locale.text("Preview-only development version; scene writing is not available.")
 		return
@@ -846,20 +889,22 @@ func _apply_contour() -> void:
 		if summary != null: summary.text = locale.text("The selected node no longer exists. Select a Polygon2D again.")
 		return
 	var options := {"spacing": spin.spacing.value, "count": int(spin.count.value), "min_spacing": spin.minimum.value, "max_edge": spin.maximum.value, "sensitivity": spin.sensitivity.value, "max_error": spin.error.value, "tolerance": spin.tolerance.value, "threshold": controller.threshold, "generation": controller.generation, "component_id": controller.component_id, "padding": int(spin.padding.value), "mode": ["auto", "preserve", "uniform", "adaptive"][mode_select.selected]}
-	var intent := "new" if node.get_bone_count() > 0 or not node.skeleton.is_empty() else "existing"
+	var intent := explicit_intent if explicit_intent == "clear_skin" else "new" if node.get_bone_count() > 0 or not node.skeleton.is_empty() else "existing"
 	var prepared := Writer.prepare(root, node, write_baseline, controller.result, generated_request, options, intent)
 	if not prepared.get("valid", false):
 		buttons.apply.disabled = true
+		buttons.clear_apply.disabled = true
 		summary.text = str(prepared.get("errors", []))
 		return
-	var outcome := Writer.create_new(edit_undo, root, node, prepared, options) if intent == "new" else Writer.apply_existing(edit_undo, root, node, prepared, options)
+	var outcome := Writer.create_new(edit_undo, root, node, prepared, options) if intent == "new" else Writer.clear_skin_and_apply(edit_undo, root, node, prepared, options) if intent == "clear_skin" else Writer.apply_existing(edit_undo, root, node, prepared, options)
 	if not outcome.get("valid", false):
 		buttons.apply.disabled = true
+		buttons.clear_apply.disabled = true
 		summary.text = str(outcome.get("error", ""))
 		return
 	_invalidate_preview()
 	_clear_generated()
-	if intent == "existing":
+	if intent == "existing" or intent == "clear_skin":
 		set_selection(node, Reader.read(node), scene_path)
 		summary.text = locale.text("Contour applied. Use Undo to restore.")
 	else:

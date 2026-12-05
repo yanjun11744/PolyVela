@@ -10,9 +10,9 @@ const Deviation = preload("../core/contour_deviation.gd")
 # Transactions revalidate compatibility and the final stored geometry before writing.
 static func prepare(root: Node, node: Polygon2D, baseline: Dictionary, preview: Dictionary, request: Dictionary, current: Dictionary, intent: String) -> Dictionary:
 	var eligibility := Compatibility.check(root, node, baseline, preview, request, current)
-	var allowed: bool = eligibility.can_apply_to_existing if intent == "existing" else eligibility.can_create_new_polygon if intent == "new" else false
+	var allowed: bool = eligibility.can_apply_to_existing if intent == "existing" else eligibility.can_create_new_polygon if intent == "new" else eligibility.get("can_clear_skin_and_apply", false) if intent == "clear_skin" else false
 	if not allowed:
-		return {"valid": false, "errors": eligibility.blocking_errors if intent == "existing" else eligibility.get("create_blocking_errors", ["Invalid intent."])}
+		return {"valid": false, "errors": eligibility.blocking_errors if intent == "existing" else eligibility.get("create_blocking_errors", ["Invalid intent."]) if intent == "new" else eligibility.get("clear_skin_blocking_errors", ["Invalid intent."])}
 	if not request.has_all(["component_id", "padding", "threshold", "max_error", "max_edge"]):
 		return {"valid": false, "errors": ["Missing preview settings."]}
 	var image := node.texture.get_image()
@@ -37,6 +37,23 @@ static func apply_existing(undo: Object, root: Node, node: Polygon2D, prepared: 
 	undo.add_do_property(node, "uv", prepared.uv)
 	undo.add_undo_property(node, "polygon", node.polygon.duplicate())
 	undo.add_undo_property(node, "uv", node.uv.duplicate())
+	undo.commit_action()
+	return {"valid": true}
+
+static func clear_skin_and_apply(undo: Object, root: Node, node: Polygon2D, prepared: Dictionary, current_request: Dictionary) -> Dictionary:
+	if not _still_current(root, node, prepared, current_request, "clear_skin"): return {"valid": false, "error": "Preview is outdated or incompatible."}
+	var bones := []
+	for i in range(node.get_bone_count()):
+		bones.append([node.get_bone_path(i), node.get_bone_weights(i).duplicate()])
+	_create_action(undo, "Clear PolyVela Bone Data and Apply Contour", root)
+	_add_do_method(undo, node, "clear_bones", [])
+	undo.add_do_property(node, "skeleton", NodePath(""))
+	undo.add_do_property(node, "polygon", prepared.polygon)
+	undo.add_do_property(node, "uv", prepared.uv)
+	undo.add_undo_property(node, "polygon", node.polygon.duplicate())
+	undo.add_undo_property(node, "uv", node.uv.duplicate())
+	undo.add_undo_property(node, "skeleton", node.skeleton)
+	for bone in bones: _add_undo_method(undo, node, "add_bone", bone)
 	undo.commit_action()
 	return {"valid": true}
 
@@ -93,7 +110,7 @@ static func _still_current(root: Node, node: Polygon2D, prepared: Dictionary, cu
 		return false
 	var preview := {"valid": true, "preview_status": "PREVIEW_VALID", "near_threshold": false, "request_generation": current_request.get("generation", -1), "request_component": current_request.get("component_id", -1), "request_padding": current_request.get("padding", -1), "request_mode": current_request.get("mode", ""), "request_options": {}, "request_node_id": node.get_instance_id(), "request_image_hash": prepared.baseline.get("texture_hash", ""), "request_image_size": prepared.baseline.get("texture_size", Vector2i.ZERO), "request_image_format": prepared.baseline.get("texture_format", -1), "request_threshold": current_request.get("threshold", -1.0)}
 	var eligibility := Compatibility.check(root, node, prepared.baseline, preview, prepared.request, current_request)
-	return eligibility.can_apply_to_existing if intent == "existing" else eligibility.can_create_new_polygon
+	return eligibility.can_apply_to_existing if intent == "existing" else eligibility.can_create_new_polygon if intent == "new" else eligibility.get("can_clear_skin_and_apply", false) if intent == "clear_skin" else false
 
 static func _fingerprint(polygon: PackedVector2Array, uv: PackedVector2Array, request: Dictionary) -> String:
 	var context := HashingContext.new()

@@ -89,7 +89,21 @@ func run() -> void:
  plugin.workshop.texture_picker.resource_changed.emit(alternate)
  var window_picker: bool = node.texture == alternate and node.polygon == had_polygon
  var undo_window_texture: bool = history.undo() and node.texture == texture and node.polygon == had_polygon
- finish({"picker_visible":picker_visible,"stacked_buttons":stacked_buttons,"shared_style":shared_style,"input_expands":input_expands,"assigned":assigned,"undo_texture":undo_texture,"redo_texture":redo_texture,"needs_editor":needs_editor,"parameters_to_window":parameters_to_window,"parameters_to_dock":parameters_to_dock,"components":available,"ready_without_window":ready,"applied":applied,"undo_polygon":undo_poly,"redo_polygon":redo_poly,"matched_existing":matched_existing,"window_picker":window_picker,"undo_window_texture":undo_window_texture})
+ for i in range(4): await get_tree().process_frame
+ node.skeleton = NodePath("../Skeleton")
+ node.add_bone(NodePath("Bone"), PackedFloat32Array([1.0]))
+ await get_tree().create_timer(0.7).timeout
+ var skin_refreshed: bool = plugin.workshop.controller.snapshot.get("bone_count", 0) == 1 and plugin.workshop.buttons.apply.text == plugin.workshop.locale.text("Create New Polygon2D")
+ var dock_skinned: bool = plugin.quick_apply.text == plugin.workshop.locale.text("Create New Polygon2D")
+ node.skeleton = NodePath("")
+ node.clear_bones()
+ await get_tree().create_timer(0.7).timeout
+ var skin_cleared: bool = plugin.workshop.controller.snapshot.get("bone_count", -1) == 0 and plugin.workshop.buttons.apply.text == plugin.workshop.locale.text("Apply Contour")
+ var dock_unskinned: bool = plugin.quick_apply.text == plugin.workshop.locale.text("Apply Contour") and plugin.selected_label.text.contains(plugin.locale.text("Unskinned"))
+ node.texture = null
+ await get_tree().create_timer(0.7).timeout
+ var texture_cleared: bool = plugin.texture_picker.edited_resource == null and plugin.workshop.viewport.texture == null and not plugin.workshop.controller.snapshot.get("valid", true) and plugin.quick_apply.disabled
+ finish({"picker_visible":picker_visible,"stacked_buttons":stacked_buttons,"shared_style":shared_style,"input_expands":input_expands,"assigned":assigned,"undo_texture":undo_texture,"redo_texture":redo_texture,"needs_editor":needs_editor,"parameters_to_window":parameters_to_window,"parameters_to_dock":parameters_to_dock,"components":available,"ready_without_window":ready,"applied":applied,"undo_polygon":undo_poly,"redo_polygon":redo_poly,"matched_existing":matched_existing,"window_picker":window_picker,"undo_window_texture":undo_window_texture,"skin_refreshed":skin_refreshed,"skin_cleared":skin_cleared,"texture_cleared":texture_cleared,"dock_skinned":dock_skinned,"dock_unskinned":dock_unskinned})
 func finish(data: Dictionary) -> void:
  var file := FileAccess.open("res://result.json",FileAccess.WRITE)
  file.store_string(JSON.stringify(data))
@@ -102,7 +116,7 @@ if first.returncode != 0: raise SystemExit(first.stderr)
 (root / 'project.godot').write_text('config_version=5\n[application]\nconfig/name="PolyVela Quick Test"\n[editor_plugins]\nenabled=PackedStringArray("res://addons/polyvela/plugin.cfg", "res://addons/quick_test/plugin.cfg")\n')
 run = subprocess.run([godot, '--headless', '--editor', '--path', str(root), '--quit-after', '6000'], capture_output=True, text=True, timeout=90)
 result = json.loads((root / 'result.json').read_text()) if (root / 'result.json').exists() else {}
-required = ['picker_visible','stacked_buttons','shared_style','input_expands','assigned','undo_texture','redo_texture','needs_editor','parameters_to_window','parameters_to_dock','components','ready_without_window','applied','undo_polygon','redo_polygon','matched_existing','window_picker','undo_window_texture']
+required = ['picker_visible','stacked_buttons','shared_style','input_expands','assigned','undo_texture','redo_texture','needs_editor','parameters_to_window','parameters_to_dock','components','ready_without_window','applied','undo_polygon','redo_polygon','matched_existing','window_picker','undo_window_texture','skin_refreshed','skin_cleared','texture_cleared','dock_skinned','dock_unskinned']
 valid = run.returncode == 0 and all(result.get(key, False) for key in required) and 'SCRIPT ERROR' not in run.stderr and 'ERROR:' not in run.stderr
 (project / 'tests/output/editor_quick_report.json').write_text(json.dumps({'result': result, 'valid': valid, 'stderr': run.stderr, 'exit_code': run.returncode}, ensure_ascii=False, indent=2))
 print('Editor quick workflow:',result)

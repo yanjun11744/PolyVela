@@ -26,6 +26,7 @@ var quick_apply: Button
 var quick_status: Label
 var _quick_stage := ""
 var _syncing_texture := false
+var _selected_state := {}
 
 func _enter_tree() -> void:
 	dock = VBoxContainer.new()
@@ -114,6 +115,11 @@ func _enter_tree() -> void:
 	selection.selection_changed.connect(_selection_changed)
 	scene_changed.connect(_scene_changed)
 	get_undo_redo().version_changed.connect(_history_changed)
+	var state_timer := Timer.new()
+	state_timer.wait_time = 0.3
+	state_timer.autostart = true
+	state_timer.timeout.connect(_check_selected_state)
+	add_child(state_timer)
 	_selection_changed()
 
 func _dock_row(label: String, control: Control) -> HBoxContainer:
@@ -151,13 +157,32 @@ func _selected_polygon() -> Polygon2D:
 	var nodes := selection.get_selected_nodes()
 	return nodes[0] as Polygon2D if nodes.size() == 1 and nodes[0] is Polygon2D else null
 
+func _node_state(node: Polygon2D) -> Dictionary:
+	if not is_instance_valid(node): return {}
+	var bones := []
+	for i in range(node.get_bone_count()):
+		bones.append([node.get_bone_path(i), node.get_bone_weights(i)])
+	return {"id": node.get_instance_id(), "texture": node.texture, "polygon": node.polygon,
+		"uv": node.uv, "skeleton": node.skeleton, "bones": bones,
+		"offset": node.offset, "texture_offset": node.texture_offset,
+		"texture_rotation": node.texture_rotation, "texture_scale": node.texture_scale,
+		"internal_vertex_count": node.internal_vertex_count, "polygons": node.polygons.duplicate(true)}
+
+func _check_selected_state() -> bool:
+	if not is_instance_valid(selection) or not is_instance_valid(workshop): return false
+	if _node_state(_selected_polygon()) == _selected_state: return false
+	_selection_changed()
+	return true
+
 func _selection_changed() -> void:
 	if not is_instance_valid(selection): return
 	_quick_stage = ""
 	var node := _selected_polygon()
+	_selected_state = _node_state(node)
 	var snapshot := Reader.read(node) if is_instance_valid(node) else {"valid": false, "error": "Select one Polygon2D."}
 	if is_instance_valid(node):
-		selected_label.text = "%s\n%d %s · %s" % [node.name, node.polygon.size(), locale.text("vertices"), locale.text("Skinned" if snapshot.get("has_weights", false) else "Unskinned")]
+		var skin_state := "Detached skeleton; bone data remains" if node.skeleton.is_empty() and node.get_bone_count() > 0 else "Skinned" if node.get_bone_count() > 0 or not node.skeleton.is_empty() else "Unskinned"
+		selected_label.text = "%s\n%d %s · %s" % [node.name, node.polygon.size(), locale.text("vertices"), locale.text(skin_state)]
 	else:
 		selected_label.text = locale.text("Select one Polygon2D.")
 	_syncing_texture = true
@@ -180,6 +205,8 @@ func _selection_changed() -> void:
 		snapshot["path"] = str(root.get_path_to(node))
 	workshop.configure_write(root, get_undo_redo())
 	workshop.set_selection(node, snapshot, path)
+	if workshop.buttons.has("apply"):
+		quick_apply.text = workshop.buttons.apply.text
 
 func _texture_changed(resource: Resource) -> void:
 	if _syncing_texture: return
@@ -200,10 +227,12 @@ func _texture_changed(resource: Resource) -> void:
 	_selection_changed()
 
 func _open_workshop() -> void:
+	_check_selected_state()
 	workshop.popup_centered_ratio(0.85)
 	workshop.call_deferred("activate_preview")
 
 func _quick_generate() -> void:
+	_check_selected_state()
 	if not workshop.controller.snapshot.get("valid", false): return
 	quick_apply.disabled = true
 	if workshop.controller.component_data.is_empty():
@@ -249,6 +278,7 @@ func _quick_event(kind: String, result: Dictionary) -> void:
 		quick_status.text = locale.text("Preview failed; open diagnostics.")
 
 func _quick_apply() -> void:
+	if _check_selected_state(): return
 	if quick_apply.disabled: return
 	workshop._apply_contour()
 	var message: String = workshop.summary.text

@@ -65,7 +65,17 @@ func run() -> void:
 \t\tvar created: Node = create.node
 \t\tremoved = history.undo() and created.get_parent() == null
 \t\trestored = history.redo() and created.get_parent() == root and created.owner == root
-\twrite_report({"applied": applied, "undone": undone, "redone": redone, "added": added, "removed": removed, "restored": restored, "history_id": id})
+\tif restored: history.undo()
+\tnode.skeleton = NodePath("../Skeleton")
+\tvar weights := PackedFloat32Array([0.2, 0.4, 0.6, 0.8])
+\tnode.add_bone(NodePath("Bone"), weights)
+\tvar skin_snap := Snapshot.capture(root, node)
+\tvar skin_prepared := Writer.prepare(root, node, skin_snap, preview, request, request, "clear_skin")
+\tvar clear_result := Writer.clear_skin_and_apply(manager, root, node, skin_prepared, request) if skin_prepared.valid else {"valid":false}
+\tvar clear_applied: bool = clear_result.valid and node.get_bone_count() == 0 and node.skeleton.is_empty() and node.polygon == skin_prepared.polygon
+\tvar clear_undone: bool = history.undo() and node.polygon == old_polygon and node.uv == old_uv and node.skeleton == NodePath("../Skeleton") and node.get_bone_count() == 1 and node.get_bone_path(0) == NodePath("Bone") and node.get_bone_weights(0) == weights
+\tvar clear_redone: bool = history.redo() and node.get_bone_count() == 0 and node.skeleton.is_empty() and node.polygon == skin_prepared.polygon
+\twrite_report({"applied": applied, "undone": undone, "redone": redone, "added": added, "removed": removed, "restored": restored, "clear_applied":clear_applied, "clear_undone":clear_undone, "clear_redone":clear_redone, "history_id": id})
 func write_report(data: Dictionary) -> void:
 \tvar f := FileAccess.open("res://result.json",FileAccess.WRITE)
 \tf.store_string(JSON.stringify(data))
@@ -73,7 +83,7 @@ func write_report(data: Dictionary) -> void:
 ''')
 run = subprocess.run([godot,'--headless','--editor','--path',str(root),'--quit-after','180'], capture_output=True,text=True)
 result = json.loads((root/'result.json').read_text()) if (root/'result.json').exists() else {}
-valid = run.returncode == 0 and all(result.get(k, False) for k in ['applied','undone','redone','added','removed','restored']) and 'SCRIPT ERROR' not in run.stderr and 'ERROR:' not in run.stderr
+valid = run.returncode == 0 and all(result.get(k, False) for k in ['applied','undone','redone','added','removed','restored','clear_applied','clear_undone','clear_redone']) and 'SCRIPT ERROR' not in run.stderr and 'ERROR:' not in run.stderr
 (project/'tests/output/editor_undo_report.json').write_text(json.dumps({'result':result,'valid':valid,'stderr':run.stderr,'exit_code':run.returncode},indent=2))
 print('EditorUndoRedoManager:',result)
 print(run.stderr)

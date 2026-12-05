@@ -45,12 +45,19 @@ static func check(root: Node, node: Polygon2D, baseline: Dictionary, preview: Di
 	if node.offset != Vector2.ZERO or node.texture_offset != Vector2.ZERO or node.texture_rotation != 0.0 or node.texture_scale != Vector2.ONE:
 		errors.append("Only default texture mapping and zero polygon offset are supported.")
 	if node.invert_enabled: errors.append("Inverted polygons are not supported.")
-	if not node.uv.is_empty() and node.uv != node.polygon: errors.append("Custom UV mapping is not supported.")
+	var custom_uv := not node.uv.is_empty() and node.uv != node.polygon
 	if _has_animation(root): errors.append("Scene contains animations; geometry dependencies require manual review.")
 	var direct_errors := errors.duplicate()
-	if node.get_bone_count() > 0 or not node.skeleton.is_empty(): direct_errors.append("Skinned or skeleton-bound nodes cannot be overwritten.")
+	if custom_uv:
+		direct_errors.append("Custom UV mapping is not supported.")
+		errors.append("Custom UV mapping is not supported.")
+	var has_skin := node.get_bone_count() > 0 or not node.skeleton.is_empty()
+	if has_skin: direct_errors.append("Skinned or skeleton-bound nodes cannot be overwritten.")
+	var clear_errors := errors.duplicate()
+	if custom_uv: clear_errors.erase("Custom UV mapping is not supported.")
+	if not has_skin: clear_errors.append("No bone data or skeleton path to clear.")
 	if node == root: errors.append("Cannot create a sibling for the scene root.")
-	return {"can_apply_to_existing": direct_errors.is_empty(), "can_create_new_polygon": errors.is_empty(), "blocking_errors": direct_errors, "create_blocking_errors": errors, "warnings": warnings}
+	return {"can_apply_to_existing": direct_errors.is_empty(), "can_create_new_polygon": errors.is_empty(), "can_clear_skin_and_apply": clear_errors.is_empty(), "blocking_errors": direct_errors, "create_blocking_errors": errors, "clear_skin_blocking_errors": clear_errors, "warnings": warnings}
 
 static func _has_animation(node: Node) -> bool:
 	if node is AnimationMixer and not node.get_animation_list().is_empty(): return true
