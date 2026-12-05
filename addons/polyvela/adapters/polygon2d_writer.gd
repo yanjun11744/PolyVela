@@ -7,8 +7,7 @@ const Reference = preload("../core/contour_reference.gd")
 const Validator = preload("../core/contour_validator.gd")
 const Deviation = preload("../core/contour_deviation.gd")
 
-# Internal/testable transaction preparation. UI exposure remains locked until
-# real-editor GUI and numerical safety acceptance are complete.
+# Transactions revalidate compatibility and the final stored geometry before writing.
 static func prepare(root: Node, node: Polygon2D, baseline: Dictionary, preview: Dictionary, request: Dictionary, current: Dictionary, intent: String) -> Dictionary:
 	var eligibility := Compatibility.check(root, node, baseline, preview, request, current)
 	var allowed: bool = eligibility.can_apply_to_existing if intent == "existing" else eligibility.can_create_new_polygon if intent == "new" else false

@@ -6,7 +6,7 @@ PolyVela 是一个 Godot 4 编辑器插件，用于从透明纹理预览 Polygon
 
 插件支持透明度遮罩、连通区域识别、轮廓提取、边缘留白、简化和四种采样模式；生成预览在后台执行，提供覆盖率、侵入和双向采样偏差检查。编辑器界面支持中文和英文。
 
-**场景写入仍未开放。** 现有写入适配器与 Undo/Redo 只经过隔离测试；真实编辑器交互、安全验收完成前，应用和新建按钮保持锁定。不要将本插件用于覆盖已有蒙皮或动画数据。
+通过验证且兼容的未蒙皮 Polygon2D 可以应用轮廓，操作接入 Godot Undo/Redo。已绑定骨骼的节点禁止直接覆盖；满足兼容条件时可以新建未蒙皮节点。复杂 UV、拓扑、场景动画和过期预览仍会拒绝写入。真实鼠标、触控板及场景切换的完整 GUI 验收尚未完成，建议先在场景副本中使用。
 
 ## 安装与使用
 
@@ -21,7 +21,7 @@ PolyVela 是一个 Godot 4 编辑器插件，用于从透明纹理预览 Polygon
 
 `tests/fixtures/gBot_pieces.png` 是用户提供的 GBot 图片，与 Godot 文档中的原图 SHA-256 一致。GBot 角色由 Andreas Esau 创作，使用 MIT 许可证；作者声明、许可全文与来源见 `tests/fixtures/GBOT_LICENSE.md`。此声明只覆盖该素材，不自动为整个 PolyVela 项目授予许可。
 
-测试夹具中的多边形和骨骼是为了本项目测试构造的，并非完整角色绑定。真实素材中部分连通区域可能包含不支持的孔洞，或者留白会触及其他区域，插件会报告验证失败而不是强行生成。
+测试夹具中的多边形和骨骼是为了本项目测试构造的，并非完整角色绑定。真实素材的透明孔洞可由外轮廓和原始纹理透明度显示；如果孔内包含其他不透明组件，或留白触及其他组件，验证仍会拒绝。
 
 ## 测试
 
@@ -35,6 +35,8 @@ GODOT=/Applications/Godot.app/Contents/MacOS/Godot
 python3 tests/test_preview_protection.py
 python3 tests/test_portability.py
 python3 tests/test_editor_undo.py
+python3 tests/test_editor_apply_ui.py
+"$GODOT" --headless --path . --script res://tests/test_apply_ui.gd
 "$GODOT" --headless --path . --script res://tests/regression_gbot.gd
 ```
 
@@ -43,6 +45,6 @@ python3 tests/test_editor_undo.py
 ## 已知限制
 
 - 轮廓偏差通过边采样与点到线段距离估计；几何采样上界不构成任意浮点误差的严格证明。
-- 有孔洞的组件和会触及其他组件的留白可能无法通过验证；透明边缘及纹理过滤的所有视觉结果不由像素中心覆盖率保证。
+- 会触及其他组件的留白，以及包围其他不透明组件的轮廓，会被拒绝；透明边缘及纹理过滤的所有视觉结果不由像素中心覆盖率保证。
 - 已蒙皮节点不能直接覆盖，复杂 UV、非默认纹理映射及其他不兼容数据会被保守拒绝。
 - 完整的真实 GUI 写入、Undo/Redo、浅色主题和 macOS 触控板验收尚未完成。

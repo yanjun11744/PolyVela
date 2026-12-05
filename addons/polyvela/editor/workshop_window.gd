@@ -8,8 +8,9 @@ const Localization = preload("../localization/localization_manager.gd")
 const Snapshot = preload("../adapters/polygon2d_snapshot.gd")
 const Writer = preload("../adapters/polygon2d_writer.gd")
 const Compatibility = preload("../adapters/polygon2d_compatibility.gd")
-# The prior real-editor write acceptance gate remains in force.
-const RELEASE_WRITES = false
+const Reader = preload("../adapters/polygon2d_reader.gd")
+# Scene writes are enabled only after per-preview compatibility checks.
+const RELEASE_WRITES = true
 var writes_enabled := RELEASE_WRITES
 var edit_root: WeakRef
 var edit_undo: Object
@@ -232,7 +233,7 @@ func _build() -> void:
 	_localize(apply, "Apply Contour")
 	apply.disabled = true
 	apply.pressed.connect(_apply_contour)
-	apply.tooltip_text = locale.text("Scene writes remain locked until real-editor GUI and safety acceptance are complete.")
+	apply.tooltip_text = locale.text("Apply the validated contour. Changes can be undone.")
 	buttons["apply"] = apply
 	bar.add_child(apply)
 	# Compatibility for existing integration callers; no second visible action.
@@ -366,7 +367,9 @@ func _update_info() -> void:
 		info.text = data.get("error", "Select exactly one Polygon2D in the editor.")
 		return
 	var skin := locale.text("Skinned node; an independent unskinned node would be created.") if data.get("bone_count", 0) > 0 or not data.get("skeleton", "").is_empty() else ""
-	if safety_notice != null: safety_notice.text = locale.text("Preview-only development version; scene writing is not available.") + ("  " + skin if not skin.is_empty() else "")
+	if safety_notice != null:
+		safety_notice.text = locale.text("Generate a valid preview before applying.") if writes_enabled else locale.text("Preview-only development version; scene writing is not available.")
+		if not skin.is_empty(): safety_notice.text += "  " + skin
 	if buttons.has("apply"): buttons.apply.text = locale.text("Create New Polygon2D" if not skin.is_empty() else "Apply Contour")
 	var texture_name: String = data.texture.resource_path.get_file()
 	if texture_name.is_empty(): texture_name = data.texture.resource_name
@@ -598,7 +601,7 @@ func _preview_completed(token: int, result: Dictionary) -> void:
 	_refresh_write_state()
 	var v: Dictionary = result.validation
 	var d: Dictionary = result.deviation
-	stats.text = locale.text("%s — geometry preview only; Apply unavailable\nOriginal / generated vertices: %d / %d\nRequested / actual: %s / %s\nFallback: %s (%s)  |  Repairs: %d\nPerimeter / area: %.2f / %.2f\nMin / max / mean edge: %.2f / %.2f / %.2f px\nEdge CV: %.3f\nTarget coverage: %.4f%%  |  Uncovered: %d  |  Foreign: %d\nObserved deviation: %.4f px\nSampling bound: %.4f px  |  Geometric upper: %.4f px\nLimit: %.2f px  |  Sampling step: %.2f px\nEngineering margin: %.3f px (not a proof)\nTime: %.1f ms\n%s") % [result.preview_status, controller.snapshot.polygon.size(), v.vertex_count, result.requested_mode, result.actual_mode, result.fallback_used, result.fallback_reason, result.repair_iterations, v.perimeter, v.area, v.min_edge_length, v.max_edge_length, v.mean_edge_length, v.edge_length_coefficient_of_variation, v.coverage * 100.0, v.uncovered_pixel_count, v.foreign_pixel_count, d.maximum, d.maximum_error_bound, d.upper_bound, spin.error.value, d.sampling_spacing, result.engineering_margin, result.processing_time_ms, result.numeric_uncertainty]
+	stats.text = locale.text("%s — contour validation\nOriginal / generated vertices: %d / %d\nRequested / actual: %s / %s\nFallback: %s (%s)  |  Repairs: %d\nPerimeter / area: %.2f / %.2f\nMin / max / mean edge: %.2f / %.2f / %.2f px\nEdge CV: %.3f\nTarget coverage: %.4f%%  |  Uncovered: %d  |  Foreign: %d\nObserved deviation: %.4f px\nSampling bound: %.4f px  |  Geometric upper: %.4f px\nLimit: %.2f px  |  Sampling step: %.2f px\nEngineering margin: %.3f px (not a proof)\nTime: %.1f ms\n%s") % [result.preview_status, controller.snapshot.polygon.size(), v.vertex_count, result.requested_mode, result.actual_mode, result.fallback_used, result.fallback_reason, result.repair_iterations, v.perimeter, v.area, v.min_edge_length, v.max_edge_length, v.mean_edge_length, v.edge_length_coefficient_of_variation, v.coverage * 100.0, v.uncovered_pixel_count, v.foreign_pixel_count, d.maximum, d.maximum_error_bound, d.upper_bound, spin.error.value, d.sampling_spacing, result.engineering_margin, result.processing_time_ms, result.numeric_uncertainty]
 
 func _refresh_write_state() -> void:
 	if not buttons.has("apply"): return
@@ -635,15 +638,21 @@ func _apply_contour() -> void:
 	var intent := "new" if node.get_bone_count() > 0 or not node.skeleton.is_empty() else "existing"
 	var prepared := Writer.prepare(root, node, write_baseline, controller.result, generated_request, options, intent)
 	if not prepared.get("valid", false):
+		buttons.apply.disabled = true
 		summary.text = str(prepared.get("errors", []))
 		return
 	var outcome := Writer.create_new(edit_undo, root, node, prepared, options) if intent == "new" else Writer.apply_existing(edit_undo, root, node, prepared, options)
 	if not outcome.get("valid", false):
+		buttons.apply.disabled = true
 		summary.text = str(outcome.get("error", ""))
 		return
 	_invalidate_preview()
 	_clear_generated()
-	summary.text = locale.text("Contour applied. Use Undo to restore.") if intent == "existing" else locale.text("Created unskinned polygon: ") + str(outcome.node.name)
+	if intent == "existing":
+		set_selection(node, Reader.read(node), scene_path)
+		summary.text = locale.text("Contour applied. Use Undo to restore.")
+	else:
+		summary.text = locale.text("Created unskinned polygon: ") + str(outcome.node.name) + ". " + locale.text("The original remains visible; the two nodes overlap.")
 
 func _export() -> void:
 	if not controller.result.get("valid", false):

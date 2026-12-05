@@ -3,6 +3,7 @@ const Workshop = preload("res://addons/polyvela/editor/workshop_window.gd")
 const Reader = preload("res://addons/polyvela/adapters/polygon2d_reader.gd")
 const Pipeline = preload("res://addons/polyvela/core/contour_pipeline.gd")
 const Reference = preload("res://addons/polyvela/core/contour_reference.gd")
+const Preview = preload("res://addons/polyvela/editor/preview_controller.gd")
 var checks := 0
 var failures := 0
 func check(value: bool, label: String) -> void:
@@ -28,10 +29,13 @@ func run() -> void:
  var window := Workshop.new()
  get_root().add_child(window)
  await process_frame
- window.writes_enabled = true
  window.configure_write(scene, undo)
  var data := Reader.read(node)
  window.set_selection(node, data, "")
+ var matcher = Preview.new()
+ matcher.set_snapshot(data)
+ var match_result: Dictionary = matcher.choose_existing()
+ check(match_result.get("valid", false) and match_result.id == 0, "existing contour with out-of-bounds UV still matches the arm")
  var analysis: Dictionary = Pipeline.analyze(data.image, 0.08)
  var ref := Reference.prepare(analysis, 0, 3)
  check(ref.valid and ref.coverage == 1.0 and ref.foreign_pixel_count == 0, "transparent holes preserve coverage and prevent foreign intrusion")
@@ -55,6 +59,30 @@ func run() -> void:
  node.position = Vector2(5, 2)
  window.buttons.apply.pressed.emit()
  check(node.polygon == old_polygon and node.uv == old_uv, "node changes reject stale preview")
+ check(window.buttons.apply.disabled, "rejected stale preview disables Apply")
+ var skinned := Polygon2D.new()
+ skinned.name = "Skinned"
+ skinned.texture = node.texture
+ skinned.polygon = old_polygon.duplicate()
+ skinned.uv = old_uv.duplicate()
+ scene.add_child(skinned)
+ skinned.owner = scene
+ var weights := PackedFloat32Array()
+ weights.resize(old_polygon.size())
+ weights.fill(1.0)
+ skinned.add_bone(NodePath("Bone"), weights)
+ window.set_selection(skinned, Reader.read(skinned), "")
+ window.controller.component_id = 0
+ window._generate()
+ deadline = Time.get_ticks_msec() + 30000
+ while window.controller.result.is_empty() and Time.get_ticks_msec() < deadline: await process_frame
+ check(not window.buttons.apply.disabled, "compatible skinned source enables new polygon")
+ window.buttons.apply.pressed.emit()
+ var created := scene.get_node_or_null("Skinned_Contour") as Polygon2D
+ check(created != null and created.get_bone_count() == 0 and skinned.polygon == old_polygon and skinned.get_bone_weights(0) == weights, "create keeps original skin and adds unskinned sibling")
+ if created != null:
+  check(undo.undo() and created.get_parent() == null, "undo removes created sibling")
+  check(undo.redo() and created.get_parent() == scene and created.owner == scene, "redo restores sibling and owner")
  var ring := Image.create(30, 30, false, Image.FORMAT_RGBA8)
  ring.fill(Color.TRANSPARENT)
  ring.fill_rect(Rect2i(2,2,24,24),Color.WHITE)

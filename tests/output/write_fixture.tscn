@@ -12,20 +12,20 @@ data = {
 [sub_resource type="ImageTexture" id="ImageTexture_86qfv"]
 image = SubResource("Image_xcxmm")
 
-[node name="Scene" type="Node2D" unique_id=920640123]
+[node name="Scene" type="Node2D" unique_id=887497180]
 
-[node name="Unskinned" type="Polygon2D" parent="." unique_id=1721433410]
+[node name="Unskinned" type="Polygon2D" parent="." unique_id=609181599]
 position = Vector2(7, 9)
 texture = SubResource("ImageTexture_86qfv")
 polygon = PackedVector2Array(8, 8, 32, 8, 32, 32, 8, 32)
 
-[node name="Skinned" type="Polygon2D" parent="." unique_id=955963295]
+[node name="Skinned" type="Polygon2D" parent="." unique_id=1129968774]
 position = Vector2(17, 23)
 texture = SubResource("ImageTexture_86qfv")
 polygon = PackedVector2Array(8, 8, 32, 8, 32, 32, 8, 32)
 bones = ["Bone", PackedFloat32Array(1, 1, 1, 1)]
 
-[node name="Skinned_Contour" type="Polygon2D" parent="." unique_id=810978176]
+[node name="Skinned_Contour" type="Polygon2D" parent="." unique_id=605674413]
 position = Vector2(17, 23)
 texture = SubResource("ImageTexture_86qfv")
 polygon = PackedVector2Array(10, 8, 18.301247, 8, 26.602493, 8, 32, 12.075312, 32, 20.376558, 32, 28.677805, 25.849377, 32, 17.54813, 32, 9.467467, 31.467466, 8, 23.774065, 8, 15.472818)
