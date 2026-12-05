@@ -1,6 +1,8 @@
 @tool
 extends Window
 signal language_changed(choice: String)
+signal texture_requested(resource: Resource)
+signal preview_event(kind: String, result: Dictionary)
 const Preview = preload("preview_controller.gd")
 const TextureView = preload("texture_viewport.gd")
 const PreviewWorker = preload("preview_worker.gd")
@@ -33,6 +35,10 @@ var stats: RichTextLabel
 var component_list: OptionButton
 var mode_select: OptionButton
 var selection_select: OptionButton
+var tool_buttons := {}
+var texture_picker: Control
+var status_icon: TextureRect
+var _syncing_texture_picker := false
 var export_select: OptionButton
 var file_dialog: FileDialog
 var spin := {}
@@ -66,6 +72,12 @@ func _ready() -> void:
 	debounce.wait_time = 0.25
 	debounce.timeout.connect(_generate)
 	add_child(debounce)
+	# A selection can arrive while the plugin is entering the tree, before the
+	# controls exist. Bind that retained snapshot once the window is ready.
+	if not controller.snapshot.is_empty():
+		var selected: Node = node_ref.get_ref() if node_ref != null else null
+		var retained: Dictionary = controller.snapshot
+		set_selection(selected, retained, scene_path)
 
 func _exit_tree() -> void:
 	if is_instance_valid(worker):
@@ -98,25 +110,53 @@ func _build() -> void:
 	root.add_child(info)
 	var tools := HBoxContainer.new()
 	root.add_child(tools)
-	selection_select = OptionButton.new()
-	_localized_items(selection_select, ["Match Existing Polygon", "Click Component", "Rectangle Selection", "Pan"])
-	selection_select.selected = 1
-	selection_select.item_selected.connect(_selection_changed)
-	tools.add_child(selection_select)
-	_tool_button(tools, "Match Existing Polygon", "match", "ToolSelect", "↖")
+	var group := ButtonGroup.new()
+	for entry in [["Click Component", 1, "ToolSelect", "↖"], ["Rectangle Selection", 2, "RectangleShape2D", "□"], ["Pan", 3, "ToolPan", "✋"]]:
+		var tool := Button.new()
+		tool.flat = true
+		tool.toggle_mode = true
+		tool.button_group = group
+		tool.button_pressed = entry[1] == 1
+		tool.tooltip_text = locale.text(entry[0])
+		tool.text = entry[3]
+		tool.set_meta("icon_only", true)
+		tools.add_child(tool)
+		if tool.has_theme_icon(entry[2], "EditorIcons"):
+			tool.icon = tool.get_theme_icon(entry[2], "EditorIcons")
+			tool.text = ""
+		if entry[1] == 2:
+			tool.icon = _toolbar_icon("selection")
+			tool.text = ""
+		localized_controls.append([tool, entry[0]])
+		tool_buttons[entry[1]] = tool
+		tool.pressed.connect(_selection_changed.bind(entry[1]))
+	var match_button := Button.new()
+	_localize(match_button, "Match")
+	match_button.flat = true
+	match_button.tooltip_text = locale.text("Match Existing Polygon")
+	match_button.pressed.connect(_match_existing)
+	tools.add_child(match_button)
 	tools.add_child(VSeparator.new())
-	_tool_button(tools, "Zoom Out", "out", "", "−")
+	var zoom_out := _tool_button(tools, "Zoom Out", "out", "", "−")
+	zoom_out.custom_minimum_size.x = 30
+	zoom_out.icon = _toolbar_icon("minus")
+	zoom_out.text = ""
 	zoom_edit = LineEdit.new()
-	zoom_edit.custom_minimum_size.x = 62
+	zoom_edit.custom_minimum_size.x = 50
 	zoom_edit.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	zoom_edit.text = "100%"
 	zoom_edit.tooltip_text = locale.text("Zoom percentage")
 	zoom_edit.text_submitted.connect(_zoom_submitted)
 	zoom_edit.focus_exited.connect(func() -> void: _zoom_submitted(zoom_edit.text))
 	tools.add_child(zoom_edit)
-	_tool_button(tools, "Zoom In", "in", "", "+")
+	var zoom_in := _tool_button(tools, "Zoom In", "in", "", "+")
+	zoom_in.custom_minimum_size.x = 30
+	zoom_in.icon = _toolbar_icon("plus")
+	zoom_in.text = ""
 	_tool_button(tools, "Fit Texture", "texture", "CenterView", "⌖")
-	_tool_button(tools, "Fit Component", "component", "", locale.text("Fit Component"))
+	var fit_component := _tool_button(tools, "Fit Component", "component", "", "⊡")
+	fit_component.icon = _toolbar_icon("fit")
+	fit_component.text = ""
 	display_menu = MenuButton.new()
 	_localize(display_menu, "Display")
 	display_menu.flat = true
@@ -129,6 +169,7 @@ func _build() -> void:
 	display_popup.id_pressed.connect(_display_menu_selected)
 	var more := MenuButton.new()
 	_localize(more, "More")
+	more.tooltip_text = locale.text("More")
 	more.flat = true
 	tools.add_child(more)
 	export_select = OptionButton.new()
@@ -141,14 +182,12 @@ func _build() -> void:
 		_export()
 	)
 	more.set_meta("localized_export", true)
-	var spacer := Control.new()
-	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	tools.add_child(spacer)
 	language_select = MenuButton.new()
 	language_select.flat = true
 	_localize(language_select, "Language")
 	language_select.tooltip_text = locale.text("Language")
 	tools.add_child(language_select)
+	tools.move_child(language_select, more.get_index())
 	for name in ["Follow Editor", "Simplified Chinese", "English"]: language_select.get_popup().add_radio_check_item(locale.text(name))
 	language_select.get_popup().set_item_checked(0, true)
 	language_select.get_popup().id_pressed.connect(_language_changed)
@@ -185,10 +224,23 @@ func _build() -> void:
 	scroll.custom_minimum_size.x = 360 * (EditorInterface.get_editor_scale() if Engine.is_editor_hint() else 1.0)
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	split.add_child(scroll)
+	var margins := MarginContainer.new()
+	margins.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var scale := EditorInterface.get_editor_scale() if Engine.is_editor_hint() else 1.0
+	margins.add_theme_constant_override("margin_left", roundi(10 * scale))
+	margins.add_theme_constant_override("margin_right", roundi(10 * scale))
+	margins.add_theme_constant_override("margin_top", roundi(6 * scale))
+	scroll.add_child(margins)
 	var side := VBoxContainer.new()
 	side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(side)
+	margins.add_child(side)
 	_heading(side, "Contour Settings")
+	if Engine.is_editor_hint():
+		var picker := EditorResourcePicker.new()
+		picker.base_type = "Texture2D"
+		picker.resource_changed.connect(_texture_picker_changed)
+		texture_picker = picker
+		_add_row(side, "Texture", picker)
 	mode_select = OptionButton.new()
 	_localized_items(mode_select, ["Auto", "Preserve Shape", "Uniform", "Adaptive"])
 	mode_select.item_selected.connect(_mode_changed)
@@ -198,20 +250,21 @@ func _build() -> void:
 	component_list = OptionButton.new()
 	component_list.item_selected.connect(_component_changed)
 	_add_row(side, "Component ID", component_list)
+	side.add_child(HSeparator.new())
 	var advanced_button := Button.new()
 	advanced_button.toggle_mode = true
 	advanced_button.flat = true
 	advanced_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	_localize(advanced_button, "Advanced Settings")
+	_localize(advanced_button, "More Options")
 	advanced_button.set_meta("disclosure", true)
-	advanced_button.text = "▸ " + locale.text("Advanced Settings")
+	advanced_button.text = "▸ " + locale.text("More Options")
 	side.add_child(advanced_button)
 	advanced = VBoxContainer.new()
 	advanced.visible = false
 	side.add_child(advanced)
 	advanced_button.toggled.connect(func(on: bool) -> void:
 		advanced.visible = on
-		advanced_button.text = ("▾ " if on else "▸ ") + locale.text("Advanced Settings")
+		advanced_button.text = ("▾ " if on else "▸ ") + locale.text("More Options")
 	)
 	_spin(advanced, "alpha", "Alpha threshold", 0.01, 1.0, 0.01, 0.08)
 	_spin(advanced, "area", "Minimum area (px²)", 1, 100000, 1, 10)
@@ -244,11 +297,30 @@ func _build() -> void:
 	live_preview.button_pressed = true
 	side.add_child(live_preview)
 	live_preview.toggled.connect(_live_preview_changed)
+	var summary_panel := PanelContainer.new()
+	side.add_child(summary_panel)
+	var summary_style := StyleBoxFlat.new()
+	var panel_color := get_theme_color("base_color", "Editor")
+	if panel_color.a == 0: panel_color = Color(0.23, 0.23, 0.23)
+	summary_style.bg_color = panel_color.darkened(0.12)
+	summary_style.set_corner_radius_all(4)
+	summary_style.set_content_margin_all(4.0 * EditorInterface.get_editor_scale() if Engine.is_editor_hint() else 4.0)
+	summary_panel.add_theme_stylebox_override("panel", summary_style)
+	var summary_row := HBoxContainer.new()
+	summary_panel.add_child(summary_row)
+	status_icon = TextureRect.new()
+	status_icon.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	status_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	status_icon.visible = false
+	summary_row.add_child(status_icon)
 	summary = Label.new()
+	summary.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	side.add_child(summary)
+	summary_row.add_child(summary)
 	safety_notice = Label.new()
 	safety_notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var hint_color := get_theme_color("font_color", "Label")
+	if hint_color.a > 0: safety_notice.add_theme_color_override("font_color", hint_color * Color(1, 1, 1, 0.8))
 	side.add_child(safety_notice)
 	var generate := Button.new()
 	_localize(generate, "Generate Preview")
@@ -257,6 +329,7 @@ func _build() -> void:
 	generate.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	side.add_child(generate)
 	buttons["generate"] = generate
+	side.add_child(HSeparator.new())
 	var bar := HBoxContainer.new()
 	side.add_child(bar)
 	var reset := Button.new()
@@ -277,6 +350,7 @@ func _build() -> void:
 	apply.tooltip_text = locale.text("Apply the validated contour. Changes can be undone.")
 	buttons["apply"] = apply
 	bar.add_child(apply)
+	_style_primary(apply)
 	var create := Button.new()
 	create.disabled = true
 	create.visible = false
@@ -290,19 +364,46 @@ func _build() -> void:
 	_mode_changed(0)
 	_update_info()
 
-func _tool_button(parent: Control, label: String, action: String, icon_name: String, fallback: String) -> void:
+func _toolbar_icon(kind: String) -> Texture2D:
+	var image := Image.new()
+	var shapes := {
+		"selection": '<rect x="3" y="3" width="12" height="12" stroke-dasharray="2 2"/>',
+		"fit": '<path d="M2 6V2h4 M12 2h4v4 M2 12v4h4"/><circle cx="10" cy="10" r="3.5"/><path d="M12.6 12.6L16 16"/>',
+		"minus": '<path d="M3 9h12"/>',
+		"plus": '<path d="M3 9h12 M9 3v12"/>'
+	}
+	var scale := EditorInterface.get_editor_scale() if Engine.is_editor_hint() else 1.0
+	image.load_svg_from_string('<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 18 18"><g fill="none" stroke="#dddddd" stroke-width="1.7" stroke-linecap="round">' + shapes.get(kind, "") + '</g></svg>', scale)
+	return ImageTexture.create_from_image(image)
+
+func _tool_button(parent: Control, label: String, action: String, icon_name: String, fallback: String) -> Button:
 	var button := Button.new()
 	button.flat = true
 	button.tooltip_text = locale.text(label)
 	button.set_meta("icon_only", true)
 	button.text = fallback
-	if action == "component": button.set_meta("localized_fallback", true)
 	parent.add_child(button)
 	if not icon_name.is_empty() and button.has_theme_icon(icon_name, "EditorIcons"):
 		button.icon = button.get_theme_icon(icon_name, "EditorIcons")
 		button.text = ""
 	localized_controls.append([button, label])
 	button.pressed.connect(_view_action.bind(action))
+	return button
+
+func _texture_picker_changed(resource: Resource) -> void:
+	if not _syncing_texture_picker: texture_requested.emit(resource)
+
+func _sync_texture_picker() -> void:
+	if not is_instance_valid(texture_picker): return
+	var node: Node = node_ref.get_ref() if node_ref != null else null
+	_syncing_texture_picker = true
+	texture_picker.set("edited_resource", node.texture if node is Polygon2D else null)
+	_syncing_texture_picker = false
+
+func _set_status_icon(icon_name: String) -> void:
+	if not is_instance_valid(status_icon): return
+	status_icon.visible = not icon_name.is_empty() and status_icon.has_theme_icon(icon_name, "EditorIcons")
+	if status_icon.visible: status_icon.texture = status_icon.get_theme_icon(icon_name, "EditorIcons")
 
 func _display_menu_selected(id: int) -> void:
 	if id < 0 or id >= DISPLAY_ITEMS.size(): return
@@ -361,10 +462,21 @@ func _language_changed(index: int) -> void:
 	_update_info()
 	_refresh_components()
 
+func _style_primary(button: Button) -> void:
+	var accent := button.get_theme_color("accent_color", "Editor")
+	if accent.a == 0.0: return
+	for state in ["normal", "hover", "pressed"]:
+		var original := button.get_theme_stylebox(state, "Button")
+		if original is StyleBoxFlat:
+			var style: StyleBoxFlat = original.duplicate()
+			style.bg_color = accent.lightened(0.12) if state == "hover" else accent.darkened(0.14) if state == "pressed" else accent
+			button.add_theme_stylebox_override(state, style)
+	var foreground := Color.BLACK if accent.get_luminance() > 0.55 else Color.WHITE
+	for name in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]: button.add_theme_color_override(name, foreground)
+
 func _heading(parent: Control, text: String) -> void:
 	var label := Label.new()
 	_localize(label, text)
-	parent.add_child(HSeparator.new())
 	parent.add_child(label)
 
 func _add_row(parent: Control, label_text: String, widget: Control) -> void:
@@ -409,6 +521,7 @@ func set_selection(node: Node, snapshot: Dictionary, edited_scene_path: String) 
 	scene_path = edited_scene_path
 	controller.set_snapshot(snapshot)
 	if not is_node_ready(): return
+	_sync_texture_picker()
 	viewport.texture = snapshot.get("texture") if snapshot.get("valid", false) else null
 	viewport.texture_size = snapshot.get("texture_size", Vector2i.ZERO)
 	viewport.original = snapshot.get("texture_contour", PackedVector2Array())
@@ -435,16 +548,23 @@ func activate_preview() -> void:
 		_schedule_live()
 	else:
 		if summary != null: summary.text = locale.text("Texture analyzed. Select a component.")
-	_fit_initial()
+	call_deferred("_fit_initial")
 
 func _fit_initial() -> void:
-	if is_instance_valid(viewport): viewport.fit_texture()
+	# Popup and split-container layout settle after the window becomes visible.
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if is_inside_tree() and visible and is_instance_valid(viewport): viewport.fit_texture()
 
 func _update_info() -> void:
 	if info == null: return
+	_sync_texture_picker()
 	var data: Dictionary = controller.snapshot
 	if not data.get("valid", false):
 		info.text = data.get("error", "Select exactly one Polygon2D in the editor.")
+		if summary != null: summary.text = locale.text("Choose a texture to begin.") if node_ref != null else locale.text("Select one Polygon2D.")
+		if safety_notice != null: safety_notice.text = ""
+		title = "PolyVela"
 		return
 	var skin := locale.text("Skinned node; an independent unskinned node would be created.") if data.get("bone_count", 0) > 0 or not data.get("skeleton", "").is_empty() else ""
 	if safety_notice != null:
@@ -575,6 +695,8 @@ func _display_changed(value: bool, property: String) -> void:
 
 func _invalidate_preview() -> void:
 	controller.invalidate()
+	_set_status_icon("")
+	preview_event.emit("invalidated", {})
 	if buttons.has("apply"): buttons.apply.disabled = true
 
 func _clear_generated() -> void:
@@ -649,7 +771,9 @@ func _preview_completed(token: int, result: Dictionary) -> void:
 			_refresh_components()
 			stats.text = locale.text("Texture analyzed. Select a component.")
 			if summary != null: summary.text = stats.text
+			preview_event.emit("analysis", result)
 		else:
+			preview_event.emit("failed", result)
 			stats.text = locale.text("Texture analysis failed.") + " " + result.get("error", "")
 			if summary != null: summary.text = stats.text
 		return
@@ -664,10 +788,13 @@ func _preview_completed(token: int, result: Dictionary) -> void:
 			_set_component_selection(-1)
 			stats.text = result.get("error", "")
 		if summary != null: summary.text = stats.text
+		preview_event.emit("match", result)
 		viewport.queue_redraw()
 		return
 	controller.result = result
 	if not result.valid:
+		_set_status_icon("StatusError")
+		preview_event.emit("failed", result)
 		if summary != null: summary.text = locale.text("Preview failed; previous contour is outdated.")
 		stats.text = locale.text("Preview failed; previous contour is outdated.") + "\n" + str(result.get("errors", result.get("fallback_reason", "Unknown error"))) + "\n" + str(result.get("candidates", []))
 		return
@@ -677,8 +804,10 @@ func _preview_completed(token: int, result: Dictionary) -> void:
 	viewport.simplified = result.simplified.duplicate()
 	viewport.deviation_point = result.deviation.get("maximum_point", [])
 	viewport.queue_redraw()
+	_set_status_icon("StatusSuccess")
 	if summary != null: summary.text = "%d → %d %s · %s" % [controller.snapshot.polygon.size(), result.polygon.size(), locale.text("vertices"), locale.text("Contour validation passed") if result.preview_status == "PREVIEW_VALID" else locale.text("Numeric uncertainty; writing unavailable.")]
 	_refresh_write_state()
+	preview_event.emit("preview", result)
 	var v: Dictionary = result.validation
 	var d: Dictionary = result.deviation
 	stats.text = locale.text("%s — contour validation\nOriginal / generated vertices: %d / %d\nRequested / actual: %s / %s\nFallback: %s (%s)  |  Repairs: %d\nPerimeter / area: %.2f / %.2f\nMin / max / mean edge: %.2f / %.2f / %.2f px\nEdge CV: %.3f\nTarget coverage: %.4f%%  |  Uncovered: %d  |  Foreign: %d\nObserved deviation: %.4f px\nSampling bound: %.4f px  |  Geometric upper: %.4f px\nLimit: %.2f px  |  Sampling step: %.2f px\nEngineering margin: %.3f px (not a proof)\nTime: %.1f ms\n%s") % [result.preview_status, controller.snapshot.polygon.size(), v.vertex_count, result.requested_mode, result.actual_mode, result.fallback_used, result.fallback_reason, result.repair_iterations, v.perimeter, v.area, v.min_edge_length, v.max_edge_length, v.mean_edge_length, v.edge_length_coefficient_of_variation, v.coverage * 100.0, v.uncovered_pixel_count, v.foreign_pixel_count, d.maximum, d.maximum_error_bound, d.upper_bound, spin.error.value, d.sampling_spacing, result.engineering_margin, result.processing_time_ms, result.numeric_uncertainty]

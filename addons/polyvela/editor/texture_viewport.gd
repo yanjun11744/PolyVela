@@ -123,14 +123,16 @@ func _gui_input(event: InputEvent) -> void:
 			_drag_end = e.position
 			queue_redraw()
 		var p := mapper.view_to_texture(e.position)
-		hover_id = -1
-		var ip := Vector2i(floori(p.x), floori(p.y))
-		for c in components:
-			if c.bounds.has_point(ip) and c.mask.get_bitv(ip):
-				hover_id = c.id
-				break
+		if show_components:
+			var previous_hover := hover_id
+			hover_id = -1
+			var ip := Vector2i(floori(p.x), floori(p.y))
+			for c in components:
+				if c.bounds.has_point(ip) and c.mask.get_bitv(ip):
+					hover_id = c.id
+					break
+			if hover_id != previous_hover: queue_redraw()
 		status_changed.emit("X: %.1f   Y: %.1f" % [p.x, p.y])
-		if show_components: queue_redraw()
 
 func _draw() -> void:
 	if _checker != null:
@@ -160,11 +162,14 @@ func _draw() -> void:
 
 func _draw_polygon_line(points: PackedVector2Array, color: Color, vertices: bool) -> void:
 	if points.size() < 2: return
+	var transformed := PackedVector2Array()
+	transformed.resize(points.size() + 1)
+	for i in range(points.size()): transformed[i] = mapper.texture_to_view(points[i])
+	transformed[points.size()] = transformed[0]
+	draw_polyline(transformed, color, 1.5, true)
+	if not vertices: return
 	var font := get_theme_default_font()
 	for i in range(points.size()):
-		var a := mapper.texture_to_view(points[i])
-		var b := mapper.texture_to_view(points[(i + 1) % points.size()])
-		draw_line(a, b, color, 1.5, true)
-		if vertices:
-			draw_circle(a, 3.0, color)
-			if show_indices and font != null: draw_string(font, a + Vector2(4, -4), str(i), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, color)
+		var a := transformed[i]
+		draw_circle(a, 3.0, color)
+		if show_indices and font != null: draw_string(font, a + Vector2(4, -4), str(i), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, color)

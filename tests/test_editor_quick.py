@@ -1,0 +1,110 @@
+"""Exercise dock workflow and native texture picker in an isolated editor project."""
+import json
+import os
+import shutil
+import subprocess
+from pathlib import Path
+project = Path(__file__).resolve().parent.parent
+root = project / 'tests/output/editor_quick_project'
+if root.exists(): shutil.rmtree(root)
+(root / 'addons').mkdir(parents=True)
+(root / 'assets').mkdir()
+shutil.copytree(project / 'addons/polyvela', root / 'addons/polyvela', ignore=shutil.ignore_patterns('*.uid', '*.import'))
+shutil.copyfile(project / 'tests/fixtures/gBot_pieces.png', root / 'assets/gBot_pieces.png')
+probe = root / 'addons/quick_test'
+probe.mkdir()
+(probe / 'plugin.cfg').write_text('[plugin]\nname="Quick Test"\ndescription="Dock integration test"\nauthor="Test"\nversion="1"\nscript="plugin.gd"\n')
+(root / 'edit.tscn').write_text('[gd_scene format=3]\n[node name="Root" type="Node2D"]\n[node name="Target" type="Polygon2D" parent="."]\n')
+(root / 'project.godot').write_text('config_version=5\n[application]\nconfig/name="PolyVela Quick Test"\n[editor_plugins]\nenabled=PackedStringArray()\n')
+(probe / 'plugin.gd').write_text('''@tool
+extends EditorPlugin
+func _enter_tree() -> void: call_deferred("run")
+func find_plugin(node: Node) -> Node:
+ var script = node.get_script()
+ if script != null and script.resource_path == "res://addons/polyvela/plugin.gd": return node
+ for child in node.get_children():
+  var result := find_plugin(child)
+  if result != null: return result
+ return null
+func run() -> void:
+ EditorInterface.open_scene_from_path("res://edit.tscn")
+ for i in range(8): await get_tree().process_frame
+ var root := EditorInterface.get_edited_scene_root()
+ var plugin := find_plugin(get_tree().root)
+ if root == null or plugin == null:
+  finish({"error":"scene or plugin missing"})
+  return
+ var node: Polygon2D = root.get_node("Target")
+ var selected := EditorInterface.get_selection()
+ selected.clear()
+ selected.add_node(node)
+ for i in range(3): await get_tree().process_frame
+ var picker_visible: bool = plugin.texture_picker.visible and plugin.open_button.visible
+ var stacked_buttons: bool = plugin.quick_generate.get_parent() == plugin.dock and plugin.quick_apply.get_parent() == plugin.dock and plugin.quick_apply.get_index() == plugin.quick_generate.get_index() + 1
+ var shared_style: bool = plugin.quick_apply.has_theme_stylebox_override("normal") and plugin.quick_apply.get_theme_stylebox("normal").bg_color == plugin.workshop.buttons.apply.get_theme_stylebox("normal").bg_color
+ var input_expands: bool = plugin.quick_padding.size_flags_horizontal == Control.SIZE_EXPAND_FILL and plugin.quick_spacing.size_flags_horizontal == Control.SIZE_EXPAND_FILL
+ var texture := load("res://assets/gBot_pieces.png") as Texture2D
+ plugin.texture_picker.resource_changed.emit(texture)
+ var assigned: bool = node.texture == texture and node.polygon.is_empty()
+ var id := get_undo_redo().get_object_history_id(node)
+ var history := get_undo_redo().get_history_undo_redo(id)
+ var undo_texture: bool = history != null and history.undo() and node.texture == null
+ var redo_texture: bool = history != null and history.redo() and node.texture == texture
+ for i in range(4): await get_tree().process_frame
+ plugin._selection_changed()
+ plugin.quick_spacing.value = 20
+ plugin.quick_padding.value = 4
+ var parameters_to_window: bool = plugin.workshop.spin.spacing.value == 20 and plugin.workshop.spin.padding.value == 4
+ plugin.workshop.spin.spacing.value = 15
+ plugin.workshop.spin.padding.value = 3
+ var parameters_to_dock: bool = plugin.quick_spacing.value == 15 and plugin.quick_padding.value == 3
+ plugin.quick_generate.pressed.emit()
+ var deadline := Time.get_ticks_msec() + 30000
+ while plugin.workshop.controller.component_data.is_empty() and Time.get_ticks_msec() < deadline: await get_tree().process_frame
+ var needs_editor: bool = plugin.workshop.controller.component_id < 0 and plugin.quick_apply.disabled and not plugin.quick_status.text.is_empty()
+ var index := -1
+ for i in range(plugin.workshop.component_list.item_count):
+  if plugin.workshop.component_list.get_item_id(i) == 1: index = i
+ var available := index >= 0
+ if available:
+  plugin.workshop._component_changed(index)
+  plugin.quick_generate.pressed.emit()
+ deadline = Time.get_ticks_msec() + 30000
+ while plugin.quick_apply.disabled and Time.get_ticks_msec() < deadline: await get_tree().process_frame
+ var ready: bool = not plugin.quick_apply.disabled and not plugin.workshop.visible
+ if ready: plugin.quick_apply.pressed.emit()
+ var applied: bool = node.polygon.size() >= 3 and node.uv.size() == node.polygon.size()
+ var undo_poly: bool = history.undo() and node.polygon.is_empty() and node.uv.is_empty() and node.texture == texture
+ var redo_poly: bool = history.redo() and node.polygon.size() >= 3 and node.texture == texture
+ for i in range(4): await get_tree().process_frame
+ plugin._selection_changed()
+ plugin.quick_generate.pressed.emit()
+ deadline = Time.get_ticks_msec() + 30000
+ while plugin.quick_apply.disabled and Time.get_ticks_msec() < deadline: await get_tree().process_frame
+ var matched_existing: bool = not plugin.quick_apply.disabled and plugin.workshop.controller.component_id == 1
+ var alternate_image := Image.create(16, 16, false, Image.FORMAT_RGBA8)
+ alternate_image.fill(Color.WHITE)
+ var alternate := ImageTexture.create_from_image(alternate_image)
+ var had_polygon := node.polygon.duplicate()
+ plugin.workshop.texture_picker.resource_changed.emit(alternate)
+ var window_picker: bool = node.texture == alternate and node.polygon == had_polygon
+ var undo_window_texture: bool = history.undo() and node.texture == texture and node.polygon == had_polygon
+ finish({"picker_visible":picker_visible,"stacked_buttons":stacked_buttons,"shared_style":shared_style,"input_expands":input_expands,"assigned":assigned,"undo_texture":undo_texture,"redo_texture":redo_texture,"needs_editor":needs_editor,"parameters_to_window":parameters_to_window,"parameters_to_dock":parameters_to_dock,"components":available,"ready_without_window":ready,"applied":applied,"undo_polygon":undo_poly,"redo_polygon":redo_poly,"matched_existing":matched_existing,"window_picker":window_picker,"undo_window_texture":undo_window_texture})
+func finish(data: Dictionary) -> void:
+ var file := FileAccess.open("res://result.json",FileAccess.WRITE)
+ file.store_string(JSON.stringify(data))
+ print("QUICK TEST ",JSON.stringify(data))
+ get_tree().quit()
+''')
+godot = os.environ.get('GODOT') or shutil.which('godot') or '/Applications/Godot.app/Contents/MacOS/Godot'
+first = subprocess.run([godot, '--headless', '--editor', '--path', str(root), '--quit'], capture_output=True, text=True, timeout=60)
+if first.returncode != 0: raise SystemExit(first.stderr)
+(root / 'project.godot').write_text('config_version=5\n[application]\nconfig/name="PolyVela Quick Test"\n[editor_plugins]\nenabled=PackedStringArray("res://addons/polyvela/plugin.cfg", "res://addons/quick_test/plugin.cfg")\n')
+run = subprocess.run([godot, '--headless', '--editor', '--path', str(root), '--quit-after', '6000'], capture_output=True, text=True, timeout=90)
+result = json.loads((root / 'result.json').read_text()) if (root / 'result.json').exists() else {}
+required = ['picker_visible','stacked_buttons','shared_style','input_expands','assigned','undo_texture','redo_texture','needs_editor','parameters_to_window','parameters_to_dock','components','ready_without_window','applied','undo_polygon','redo_polygon','matched_existing','window_picker','undo_window_texture']
+valid = run.returncode == 0 and all(result.get(key, False) for key in required) and 'SCRIPT ERROR' not in run.stderr and 'ERROR:' not in run.stderr
+(project / 'tests/output/editor_quick_report.json').write_text(json.dumps({'result': result, 'valid': valid, 'stderr': run.stderr, 'exit_code': run.returncode}, ensure_ascii=False, indent=2))
+print('Editor quick workflow:',result)
+print(run.stderr)
+raise SystemExit(0 if valid else 1)
