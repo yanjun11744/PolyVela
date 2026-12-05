@@ -3,7 +3,7 @@
 <p align="center"><strong>Turn transparent textures into editable Polygon2D contours, right inside Godot.</strong></p>
 
 <p align="center">
-  <a href="https://github.com/yanjun11744/PolyVela/releases/tag/v0.4.0"><img alt="Release: 0.4.0 preview" src="https://img.shields.io/badge/release-0.4.0%20preview-5865F2?style=flat-square"></a>
+  <a href="https://github.com/yanjun11744/PolyVela/releases/tag/v0.5.0"><img alt="Release: 0.5.0 preview" src="https://img.shields.io/badge/release-0.5.0%20preview-5865F2?style=flat-square"></a>
   <img alt="Tested with Godot 4.7.2" src="https://img.shields.io/badge/tested%20with-Godot%204.7.2-478CBF?style=flat-square&amp;logo=godotengine&amp;logoColor=white">
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-3DA639?style=flat-square"></a>
   <img alt="Languages: English and Chinese" src="https://img.shields.io/badge/languages-English%20%7C%20%E4%B8%AD%E6%96%87-6C757D?style=flat-square">
@@ -40,14 +40,14 @@ PolyVela is an editor plugin for selecting a texture component, generating a con
 
 1. Select a `Polygon2D`. If it has no texture, choose one in the PolyVela dock; assigning the texture is undoable.
 2. Set the generation mode, padding and target vertex spacing.
-3. Click **Generate Preview**. If an existing polygon identifies a component, PolyVela attempts to match it automatically. For an empty polygon or an ambiguous match, open **Advanced Settings** and select the desired component in the workspace.
+3. Click **Generate Preview**. If an existing polygon identifies a component, PolyVela attempts to match it automatically. For an empty polygon or an ambiguous match, select the desired component using its thumbnail in the dock or workspace.
 4. Review the preview and apply it when validation permits. Use Godot Undo/Redo to revert or restore the change.
 
 In the workspace, use the wheel to zoom and middle-drag or Space + drag to pan. The toolbar includes editable zoom, fit-to-texture, fit-to-selection, display options and language selection. Diagnostic information and exports are available from the workspace.
 
 ## Safety and current limits
 
-- Direct replacement of a skinned or skeleton-bound node is blocked; when compatible, PolyVela can create a separate unskinned polygon. It does not generate skin weights or an internal mesh.
+- A skinned or skeleton-bound node is not overwritten automatically. When compatible, you can create a separate unskinned node, or explicitly confirm clearing stored bone data and applying the contour; Undo restores the original data. PolyVela does not generate skin weights or an internal mesh.
 - Custom UV mapping, custom topology, incompatible texture transforms, animation dependencies and stale previews are conservatively rejected. The checks do not cover every possible project setup.
 - Contour deviation is estimated by bidirectional edge sampling and point-to-segment distances. The reported sampling bound is not a proof covering all floating-point errors.
 - Pixel-center coverage does not guarantee every visual outcome at transparent edges or under texture filtering. Padding that reaches another component is rejected.

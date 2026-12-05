@@ -3,7 +3,7 @@
 <p align="center"><strong>在 Godot 编辑器中，将透明贴图转换为可编辑的 Polygon2D 轮廓。</strong></p>
 
 <p align="center">
-  <a href="https://github.com/yanjun11744/PolyVela/releases/tag/v0.4.0"><img alt="发行版：0.4.0 预览版" src="https://img.shields.io/badge/release-0.4.0%20preview-5865F2?style=flat-square"></a>
+  <a href="https://github.com/yanjun11744/PolyVela/releases/tag/v0.5.0"><img alt="发行版：0.5.0 预览版" src="https://img.shields.io/badge/release-0.5.0%20preview-5865F2?style=flat-square"></a>
   <img alt="已测试：Godot 4.7.2" src="https://img.shields.io/badge/tested%20with-Godot%204.7.2-478CBF?style=flat-square&amp;logo=godotengine&amp;logoColor=white">
   <a href="LICENSE"><img alt="许可证：MIT" src="https://img.shields.io/badge/license-MIT-3DA639?style=flat-square"></a>
   <img alt="语言：英语和中文" src="https://img.shields.io/badge/languages-English%20%7C%20%E4%B8%AD%E6%96%87-6C757D?style=flat-square">
@@ -40,14 +40,14 @@ PolyVela 可以识别贴图中的独立组件，生成和验证轮廓，并通�
 
 1. 选择 `Polygon2D`；没有纹理时，可在 PolyVela 面板中选择纹理，此操作支持撤销。
 2. 设置生成方式、边缘留白和顶点间距，点击“生成预览”。
-3. 已有轮廓会尝试自动匹配组件；空轮廓或匹配不明确时，点击“高级选项”，在工作区选择目标组件。
+3. 已有轮廓会尝试自动匹配组件；空轮廓或匹配不明确时，可通过侧边面板或工作区中的缩略图选择目标组件。
 4. 检查预览，通过验证后应用；可使用 Godot 撤销/重做恢复或重做修改。
 
 工作区支持滚轮缩放、中键或空格加拖动平移；顶部工具栏提供缩放比例输入、适应纹理、适应选区、显示选项和语言切换。诊断信息及导出功能位于工作区。
 
 ## 安全与已知限制
 
-- 已蒙皮或绑定骨骼的节点不能直接覆盖；兼容时可新建独立的未蒙皮多边形。本插件不生成骨骼权重或内部网格。
+- 已蒙皮或绑定骨骼的节点不会被自动覆盖；兼容时可新建独立的未蒙皮多边形，也可以明确确认清除旧骨骼数据并应用轮廓，撤销可恢复原数据。本插件不生成骨骼权重或内部网格。
 - 自定义 UV、自定义拓扑、不兼容纹理变换、动画依赖及过期预览会被保守拒绝；检查不覆盖所有可能的项目配置。
 - 轮廓偏差使用双向边采样和点到线段距离估算；采样上界不是覆盖所有浮点误差的严格证明。
 - 像素中心覆盖不保证透明边缘和纹理过滤下的所有视觉效果；留白触及其他组件时会被拒绝。
