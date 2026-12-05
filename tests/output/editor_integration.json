@@ -62,7 +62,7 @@
         "upper_bound": 2.682820573927,
         "valid": true
       },
-      "ms": 934,
+      "ms": 976,
       "status": "PREVIEW_VALID",
       "valid": true,
       "vertices": 50
@@ -89,7 +89,7 @@
         "upper_bound": 2.682820573927,
         "valid": true
       },
-      "ms": 3192,
+      "ms": 3335,
       "status": "PREVIEW_VALID",
       "valid": true,
       "vertices": 50
@@ -116,7 +116,7 @@
         "upper_bound": 2.4666886981841,
         "valid": true
       },
-      "ms": 1668,
+      "ms": 1726,
       "status": "PREVIEW_VALID",
       "valid": true,
       "vertices": 44
@@ -143,7 +143,7 @@
         "upper_bound": 2.58074189819973,
         "valid": true
       },
-      "ms": 1651,
+      "ms": 1721,
       "status": "PREVIEW_VALID",
       "valid": true,
       "vertices": 62

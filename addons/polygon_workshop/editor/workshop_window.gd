@@ -1,8 +1,17 @@
 @tool
 extends Window
+signal language_changed(choice: String)
 const Preview = preload("preview_controller.gd")
 const TextureView = preload("texture_viewport.gd")
 const PreviewWorker = preload("preview_worker.gd")
+const Localization = preload("../localization/localization_manager.gd")
+var locale = Localization.new()
+var localized_controls := []
+var localized_options := []
+var language_select: OptionButton
+var advanced: VBoxContainer
+var summary: Label
+var safety_notice: Label
 var controller = Preview.new()
 var viewport: Control
 var info: Label
@@ -28,8 +37,9 @@ var _image_format := 0
 var _image_mipmaps := false
 
 func _ready() -> void:
+	if Engine.is_editor_hint(): theme = EditorInterface.get_base_control().theme
 	hide()
-	title = "Polygon Workshop — Preview Only"
+	title = locale.text("Polygon Workshop")
 	size = Vector2i(1250, 800)
 	min_size = Vector2i(760, 520)
 	close_requested.connect(_close_preview)
@@ -62,112 +72,156 @@ func _build() -> void:
 	info = Label.new()
 	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	root.add_child(info)
+	var tools := HBoxContainer.new()
+	root.add_child(tools)
+	selection_select = OptionButton.new()
+	_localized_items(selection_select, ["Match Existing Polygon", "Click Component", "Rectangle Selection", "Pan"])
+	selection_select.selected = 1
+	selection_select.item_selected.connect(_selection_changed)
+	tools.add_child(selection_select)
+	for entry in [["Match Existing Polygon", "match"], ["Zoom Out", "out"], ["Zoom In", "in"], ["Fit Texture", "texture"], ["Fit Component", "component"], ["100% / Reset View", "reset"]]:
+		var button := Button.new()
+		_localize(button, entry[0])
+		button.tooltip_text = locale.text(entry[0])
+		button.pressed.connect(_view_action.bind(entry[1]))
+		tools.add_child(button)
+	var spacer := Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tools.add_child(spacer)
+	language_select = OptionButton.new()
+	_localized_items(language_select, ["Follow Editor", "Simplified Chinese", "English"])
+	language_select.item_selected.connect(_language_changed)
+	tools.add_child(language_select)
 	var split := HSplitContainer.new()
 	split.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	root.add_child(split)
-	var left := VBoxContainer.new()
-	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	split.add_child(left)
-	var tools := HBoxContainer.new()
-	left.add_child(tools)
-	for entry in [["Fit Texture", "texture"], ["Fit Component", "component"], ["100% / Reset View", "reset"]]:
-		var button := Button.new()
-		button.text = entry[0]
-		button.pressed.connect(_view_action.bind(entry[1]))
-		tools.add_child(button)
-	status = Label.new()
-	status.text = "Wheel: zoom at cursor  |  Middle drag: pan"
-	left.add_child(status)
 	viewport = TextureView.new()
+	viewport.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	viewport.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	viewport.point_selected.connect(_point_selected)
 	viewport.rectangle_selected.connect(_rectangle_selected)
 	viewport.status_changed.connect(func(text: String) -> void: status.text = text)
-	left.add_child(viewport)
+	split.add_child(viewport)
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size.x = 310
+	scroll.custom_minimum_size.x = 270
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	split.add_child(scroll)
 	var side := VBoxContainer.new()
 	side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(side)
-	_heading(side, "Source")
-	selection_select = OptionButton.new()
-	for text in ["Existing Polygon", "Click Component", "Rectangle Selection"]: selection_select.add_item(text)
-	selection_select.selected = 1
-	selection_select.item_selected.connect(_selection_changed)
-	_add_row(side, "Selection", selection_select)
-	_spin(side, "alpha", "Alpha threshold", 0.01, 1.0, 0.01, 0.08)
-	_spin(side, "area", "Minimum area (px²)", 1, 100000, 1, 10)
+	_heading(side, "Contour Settings")
+	mode_select = OptionButton.new()
+	_localized_items(mode_select, ["Auto", "Preserve Shape", "Uniform", "Adaptive"])
+	mode_select.item_selected.connect(_mode_changed)
+	_add_row(side, "Mode", mode_select)
+	_spin(side, "padding", "Padding (px)", 0, 20, 1, 3)
+	_spin(side, "spacing", "Target spacing (px)", 5, 100, 1, 15)
 	component_list = OptionButton.new()
 	component_list.item_selected.connect(_component_changed)
 	_add_row(side, "Component ID", component_list)
-	var match_button := Button.new()
-	match_button.text = "Match Existing Polygon"
-	match_button.pressed.connect(_match_existing)
-	side.add_child(match_button)
-	_heading(side, "Contour")
-	_spin(side, "padding", "Padding (px)", 0, 20, 1, 3)
-	_spin(side, "tolerance", "Simplification (px)", 0, 10, 0.1, 1.5)
-	_spin(side, "error", "Deviation limit (px)", 0.25, 20, 0.25, 3)
-	_heading(side, "Sampling")
-	mode_select = OptionButton.new()
-	for text in ["Auto", "Preserve Shape", "Uniform", "Adaptive"]: mode_select.add_item(text)
-	mode_select.item_selected.connect(_mode_changed)
-	_add_row(side, "Mode", mode_select)
-	_spin(side, "spacing", "Target spacing (px)", 5, 100, 1, 15)
-	_spin(side, "count", "Target count (0 = spacing)", 0, 5000, 1, 0)
-	_spin(side, "minimum", "Min spacing target (px)", 1, 30, 1, 5)
-	_spin(side, "maximum", "Max edge length (px)", 5, 150, 1, 30)
-	_spin(side, "sensitivity", "Curvature sensitivity", 0, 1, 0.05, 0.5)
-	_heading(side, "Display")
-	for entry in [["Texture", "show_texture", true], ["Original contour", "show_original", true], ["Reference contour", "show_reference", true], ["Simplified contour", "show_simplified", false], ["Generated contour", "show_generated", true], ["Vertices", "show_vertices", true], ["Vertex indices", "show_indices", false], ["Components", "show_components", true], ["Protected vertices", "show_protected", true], ["Deviation marker", "show_errors", true]]:
-		var toggle := CheckBox.new()
-		toggle.text = entry[0]
-		toggle.button_pressed = entry[2]
-		toggle.toggled.connect(_display_changed.bind(entry[1]))
-		side.add_child(toggle)
-	_heading(side, "Validation / statistics")
+	var advanced_button := Button.new()
+	advanced_button.toggle_mode = true
+	_localize(advanced_button, "Advanced Settings")
+	side.add_child(advanced_button)
+	advanced = VBoxContainer.new()
+	advanced.visible = false
+	side.add_child(advanced)
+	advanced_button.toggled.connect(func(on: bool) -> void: advanced.visible = on)
+	_spin(advanced, "alpha", "Alpha threshold", 0.01, 1.0, 0.01, 0.08)
+	_spin(advanced, "area", "Minimum area (px²)", 1, 100000, 1, 10)
+	_spin(advanced, "tolerance", "Simplification (px)", 0, 10, 0.1, 1.5)
+	_spin(advanced, "error", "Deviation limit (px)", 0.25, 20, 0.25, 3)
+	_spin(advanced, "count", "Target count (0 = spacing)", 0, 5000, 1, 0)
+	_spin(advanced, "minimum", "Min spacing target (px)", 1, 30, 1, 5)
+	_spin(advanced, "maximum", "Max edge length (px)", 5, 150, 1, 30)
+	_spin(advanced, "sensitivity", "Curvature sensitivity", 0, 1, 0.05, 0.5)
+	live_preview = CheckBox.new()
+	_localize(live_preview, "Live Preview")
+	live_preview.button_pressed = true
+	side.add_child(live_preview)
+	live_preview.toggled.connect(func(on: bool) -> void:
+		buttons.generate.visible = not on
+		if on: _schedule_live()
+	)
+	var layers := HBoxContainer.new()
+	root.add_child(layers)
+	for entry in [["Original contour", "show_original", true], ["Vertices", "show_vertices", true]]:
+		_add_display_toggle(layers, entry)
+	var extra_button := Button.new()
+	extra_button.toggle_mode = true
+	_localize(extra_button, "Display")
+	layers.add_child(extra_button)
+	var extra := VBoxContainer.new()
+	extra.visible = false
+	side.add_child(extra)
+	extra_button.toggled.connect(func(on: bool) -> void: extra.visible = on)
+	for entry in [["Texture", "show_texture", true], ["Reference contour", "show_reference", false], ["Simplified contour", "show_simplified", false], ["Generated contour", "show_generated", true], ["Vertex indices", "show_indices", false], ["Components", "show_components", false], ["Protected vertices", "show_protected", false], ["Deviation marker", "show_errors", false]]:
+		_add_display_toggle(extra, entry)
+	var details := Button.new()
+	details.toggle_mode = true
+	_localize(details, "Details")
+	side.add_child(details)
 	stats = RichTextLabel.new()
 	stats.fit_content = true
 	stats.scroll_active = false
 	stats.selection_enabled = true
-	stats.custom_minimum_size.y = 200
+	stats.visible = false
 	side.add_child(stats)
+	details.toggled.connect(func(on: bool) -> void: stats.visible = on)
+	status = Label.new()
+	status.text = locale.text("Wheel: zoom at cursor  |  Middle drag: pan")
+	layers.add_child(status)
+	summary = Label.new()
+	summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	root.add_child(summary)
+	safety_notice = Label.new()
+	safety_notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	root.add_child(safety_notice)
 	var bar := HBoxContainer.new()
 	root.add_child(bar)
 	var reset := Button.new()
-	reset.text = "Reset Defaults"
+	_localize(reset, "Reset Defaults")
 	reset.pressed.connect(_reset)
 	bar.add_child(reset)
 	var generate := Button.new()
-	generate.text = "Generate Preview"
+	_localize(generate, "Generate Preview")
 	generate.pressed.connect(_generate)
+	generate.visible = false
 	bar.add_child(generate)
 	buttons["generate"] = generate
-	live_preview = CheckBox.new()
-	live_preview.text = "Live Preview"
-	live_preview.tooltip_text = "Debounced; old previews remain visible but cannot be applied."
-	bar.add_child(live_preview)
+	var fill := Control.new()
+	fill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bar.add_child(fill)
+	export_select = OptionButton.new()
+	_localized_items(export_select, ["Contour JSON", "PackedVector2Array text", "Statistics JSON", "Preview PNG"])
+	export_select.visible = false
+	bar.add_child(export_select)
+	var more := MenuButton.new()
+	_localize(more, "More")
+	bar.add_child(more)
+	for i in range(export_select.item_count): more.get_popup().add_item(export_select.get_item_text(i), i)
+	more.get_popup().id_pressed.connect(func(id: int) -> void:
+		export_select.select(id)
+		_export()
+	)
+	more.set_meta("localized_export", true)
+	localized_controls.append([more, "More"])
+	var cancel := Button.new()
+	_localize(cancel, "Cancel")
+	cancel.pressed.connect(_close_preview)
+	bar.add_child(cancel)
 	var apply := Button.new()
-	apply.text = "Apply (disabled)"
+	_localize(apply, "Apply Contour")
 	apply.disabled = true
-	apply.tooltip_text = "Scene writes and undo/redo are not available in this preview-only phase."
+	apply.tooltip_text = locale.text("Scene writes remain locked until real-editor GUI and safety acceptance are complete.")
 	buttons["apply"] = apply
 	bar.add_child(apply)
+	# Compatibility for existing integration callers; no second visible action.
 	var create := Button.new()
-	create.text = "Create New (locked)"
 	create.disabled = true
-	create.tooltip_text = "Scene writes remain locked until real-editor GUI and safety acceptance are complete."
+	create.visible = false
 	buttons["create"] = create
 	bar.add_child(create)
-	export_select = OptionButton.new()
-	for text in ["Contour JSON", "PackedVector2Array text", "Statistics JSON", "Preview PNG"]: export_select.add_item(text)
-	bar.add_child(export_select)
-	var export_button := Button.new()
-	export_button.text = "Export…"
-	export_button.pressed.connect(_export)
-	bar.add_child(export_button)
 	file_dialog = FileDialog.new()
 	file_dialog.access = FileDialog.ACCESS_FILESYSTEM
 	file_dialog.file_mode = FileDialog.FILE_MODE_SAVE_FILE
@@ -176,17 +230,49 @@ func _build() -> void:
 	_mode_changed(0)
 	_update_info()
 
+func _localize(control: Control, source: String) -> void:
+	control.set("text", locale.text(source))
+	localized_controls.append([control, source])
+
+func _localized_items(control: OptionButton, sources: Array) -> void:
+	for source in sources: control.add_item(locale.text(source))
+	localized_options.append([control, sources])
+
+func _language_changed(index: int) -> void:
+	locale.choice = ["follow", "zh_CN", "en"][index]
+	language_changed.emit(locale.choice)
+	title = locale.text("Polygon Workshop")
+	for entry in localized_controls:
+		if is_instance_valid(entry[0]):
+			entry[0].set("text", locale.text(entry[1]))
+			if entry[0].has_meta("localized_export"):
+				for i in range(4): entry[0].get_popup().set_item_text(i, locale.text(["Contour JSON", "PackedVector2Array text", "Statistics JSON", "Preview PNG"][i]))
+	for entry in localized_options:
+		for i in range(entry[1].size()): entry[0].set_item_text(i, locale.text(entry[1][i]))
+	_update_info()
+	_refresh_components()
+
+func _add_display_toggle(parent: Control, entry: Array) -> void:
+	var toggle := CheckBox.new()
+	_localize(toggle, entry[0])
+	toggle.button_pressed = entry[2]
+	viewport.set(entry[1], entry[2])
+	toggle.toggled.connect(_display_changed.bind(entry[1]))
+	parent.add_child(toggle)
+
 func _heading(parent: Control, text: String) -> void:
 	var label := Label.new()
-	label.text = text
+	_localize(label, text)
 	parent.add_child(HSeparator.new())
 	parent.add_child(label)
 
 func _add_row(parent: Control, label_text: String, widget: Control) -> void:
-	var row := VBoxContainer.new()
+	var row := HBoxContainer.new()
 	var label := Label.new()
-	label.text = label_text
+	_localize(label, label_text)
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(label)
+	widget.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(widget)
 	parent.add_child(row)
 	rows[label_text] = row
@@ -246,8 +332,10 @@ func _update_info() -> void:
 	if not data.get("valid", false):
 		info.text = data.get("error", "Select exactly one Polygon2D in the editor.")
 		return
-	var skin := "Skinned Polygon2D detected. Preview only; geometry and bone weights are protected." if data.has_weights else "Preview only; scene writing is disabled."
-	info.text = "%s  |  %s  |  Texture %s  |  %d vertices  |  %d bones\n%s\n%s" % [data.name, data.path, data.texture_size, data.polygon.size(), data.bone_count, skin, data.get("mapping_warning", "")]
+	var skin := locale.text("Skinned node; an independent unskinned node would be created.") if data.has_weights else ""
+	if safety_notice != null: safety_notice.text = locale.text("Preview-only development version; scene writing is not available.") + ("  " + skin if not skin.is_empty() else "")
+	if buttons.has("apply"): buttons.apply.text = locale.text("Create New Polygon2D" if data.has_weights else "Apply Contour")
+	info.text = "%s  ·  %d %s" % [data.name, data.polygon.size(), locale.text("vertices")]
 
 func _refresh_components() -> void:
 	if not controller.snapshot.get("valid", false): return
@@ -256,10 +344,10 @@ func _refresh_components() -> void:
 	viewport.components = components
 	viewport.minimum_area = controller.minimum_area
 	component_list.clear()
-	component_list.add_item("None", 2147483647)
+	component_list.add_item(locale.text("None"), 2147483647)
 	for c in components:
 		if c.pixel_count >= controller.minimum_area:
-			component_list.add_item("Component %d — %d px" % [c.id, c.pixel_count], c.id)
+			component_list.add_item("%s %d — %d px" % [locale.text("Component"), c.id, c.pixel_count], c.id)
 	_set_component_selection(controller.component_id)
 	_refreshing = false
 	viewport.queue_redraw()
@@ -276,6 +364,7 @@ func _component_changed(index: int) -> void:
 	var id := component_list.get_item_id(index)
 	controller.component_id = -1 if id == 2147483647 else id
 	controller.invalidate()
+	_schedule_live()
 	_clear_generated()
 	viewport.selected_id = controller.component_id
 	viewport.queue_redraw()
@@ -283,8 +372,10 @@ func _component_changed(index: int) -> void:
 func _point_selected(point: Vector2i) -> void:
 	var id: int = controller.choose_point(point)
 	_set_component_selection(id)
+	_schedule_live()
 	_clear_generated()
-	stats.text = "No eligible component at that texture pixel." if id < 0 else "Selected component %d." % id
+	stats.text = locale.text("No eligible component at that texture pixel.") if id < 0 else "%s %d" % [locale.text("Component"), id]
+	if summary != null: summary.text = stats.text
 	viewport.queue_redraw()
 
 func _rectangle_selected(rect: Rect2i) -> void:
@@ -293,32 +384,36 @@ func _rectangle_selected(rect: Rect2i) -> void:
 		controller.component_id = matches[0].id
 		controller.invalidate()
 		_set_component_selection(controller.component_id)
-		stats.text = "Selected component %d; rectangle only identifies the whole component." % controller.component_id
+		_schedule_live()
+		stats.text = locale.text("Selected component %d; rectangle only identifies the whole component.") % controller.component_id
 	elif matches.size() > 1:
 		controller.component_id = -1
 		controller.invalidate()
 		_set_component_selection(-1)
-		var text := "Multiple candidates; choose a Component ID:\n"
-		for m in matches: text += "%d: %d overlapping pixels\n" % [m.id, m.overlap]
+		var text := locale.text("Multiple candidates; choose a Component ID:\n")
+		for m in matches: text += locale.text("%d: %d overlapping pixels\n") % [m.id, m.overlap]
 		stats.text = text
 	else:
 		controller.component_id = -1
 		controller.invalidate()
 		_set_component_selection(-1)
-		stats.text = "No eligible component intersects the rectangle."
+		stats.text = locale.text("No eligible component intersects the rectangle.")
 	_clear_generated()
+	if summary != null: summary.text = stats.text
 	viewport.queue_redraw()
 
 func _match_existing() -> void:
 	if not controller.snapshot.get("valid", false): return
-	stats.text = "Matching component…"
+	stats.text = locale.text("Matching component…")
 	var match_result: Dictionary = controller.choose_existing()
 	_clear_generated()
 	if match_result.valid:
 		_set_component_selection(match_result.id)
-		stats.text = "Matched component %d (%d overlapping pixel centers)." % [match_result.id, match_result.overlap]
+		_schedule_live()
+		stats.text = locale.text("Matched component %d (%d overlapping pixel centers).") % [match_result.id, match_result.overlap]
 	else:
 		stats.text = match_result.error
+	if summary != null: summary.text = stats.text
 	viewport.queue_redraw()
 
 func _selection_changed(index: int) -> void:
@@ -341,7 +436,8 @@ func _parameter_changed(value: float, key: String) -> void:
 		_refresh_components()
 	if key != "alpha":
 		controller.invalidate()
-		stats.text = "Preview outdated. Generate a new preview before applying."
+		stats.text = locale.text("Preview outdated. Generate a new preview before applying.")
+		if summary != null: summary.text = stats.text
 		_schedule_live()
 
 func _mode_changed(index: int) -> void:
@@ -351,7 +447,8 @@ func _mode_changed(index: int) -> void:
 	rows["Min spacing target (px)"].visible = index == 0 or index == 3
 	rows["Curvature sensitivity"].visible = index == 0 or index == 3
 	controller.invalidate()
-	if stats != null: stats.text = "Preview outdated. Generate a new preview before applying."
+	if stats != null: stats.text = locale.text("Preview outdated. Generate a new preview before applying.")
+	if summary != null: summary.text = stats.text
 	_schedule_live()
 
 func _schedule_live() -> void:
@@ -372,6 +469,9 @@ func _clear_generated() -> void:
 
 func _view_action(action: String) -> void:
 	match action:
+		"match": _match_existing()
+		"out": viewport.mapper.zoom_at(viewport.size * 0.5, 1.0 / 1.15); viewport.queue_redraw()
+		"in": viewport.mapper.zoom_at(viewport.size * 0.5, 1.15); viewport.queue_redraw()
 		"texture": viewport.fit_texture()
 		"component": viewport.fit_component()
 		"reset": viewport.reset_view()
@@ -395,22 +495,24 @@ func _start_analysis() -> void:
 	controller.invalidate()
 	var dimensions: Vector2i = controller.snapshot.texture_size
 	var request := {"kind": "analysis", "generation": controller.generation, "source_id": _source_id, "width": dimensions.x, "height": dimensions.y, "mipmaps": _image_mipmaps, "format": _image_format, "bytes": _image_bytes, "threshold": controller.threshold}
-	if stats != null: stats.text = "Analyzing texture in background…"
+	if stats != null: stats.text = locale.text("Analyzing texture in background…")
+	if summary != null: summary.text = stats.text
 	worker.submit(request)
 
 func _generate() -> void:
 	if node_ref == null or not is_instance_valid(node_ref.get_ref()):
-		stats.text = "The selected node no longer exists. Select a Polygon2D again."
+		stats.text = locale.text("The selected node no longer exists. Select a Polygon2D again.")
 		return
 	if controller.component_id < 0:
-		stats.text = "Select a component first."
+		stats.text = locale.text("Select a component first.")
 		return
 	controller.invalidate()
 	var modes := ["auto", "preserve", "uniform", "adaptive"]
 	var options := {"spacing": spin.spacing.value, "count": int(spin.count.value), "min_spacing": spin.minimum.value, "max_edge": spin.maximum.value, "sensitivity": spin.sensitivity.value, "max_error": spin.error.value, "tolerance": spin.tolerance.value, "threshold": controller.threshold}
 	var size: Vector2i = controller.snapshot.texture_size
 	var request := {"generation": controller.generation, "source_id": _source_id, "width": size.x, "height": size.y, "mipmaps": _image_mipmaps, "format": _image_format, "bytes": _image_bytes, "component_id": controller.component_id, "node_id": node_ref.get_ref().get_instance_id(), "threshold": controller.threshold, "mode": modes[mode_select.selected], "padding": int(spin.padding.value), "options": options}
-	stats.text = "Generating preview… Previous contour, if shown, is outdated."
+	stats.text = locale.text("Generating preview… Previous contour, if shown, is outdated.")
+	if summary != null: summary.text = stats.text
 	worker.submit(request)
 
 func _preview_completed(token: int, result: Dictionary) -> void:
@@ -420,26 +522,30 @@ func _preview_completed(token: int, result: Dictionary) -> void:
 		if result.valid:
 			controller.component_data.assign(result.components)
 			_refresh_components()
-			stats.text = "Texture analyzed. Select a component."
+			stats.text = locale.text("Texture analyzed. Select a component.")
+			if summary != null: summary.text = stats.text
 		else:
-			stats.text = "Texture analysis failed: " + result.get("error", "unknown error")
+			stats.text = locale.text("Texture analysis failed.") + " " + result.get("error", "")
+			if summary != null: summary.text = stats.text
 		return
 	controller.result = result
 	if not result.valid:
-		stats.text = "PREVIEW_INVALID — previous contour, if shown, is stale\n" + str(result.get("errors", result.get("fallback_reason", "Unknown error"))) + "\n" + str(result.get("candidates", []))
+		if summary != null: summary.text = locale.text("Preview failed; previous contour is outdated.")
+		stats.text = locale.text("Preview failed; previous contour is outdated.") + "\n" + str(result.get("errors", result.get("fallback_reason", "Unknown error"))) + "\n" + str(result.get("candidates", []))
 		return
 	viewport.generated = result.polygon
 	viewport.reference = result.reference
 	viewport.simplified = result.simplified
 	viewport.deviation_point = result.deviation.get("maximum_point", [])
 	viewport.queue_redraw()
+	if summary != null: summary.text = "%d → %d %s · %s" % [controller.snapshot.polygon.size(), result.polygon.size(), locale.text("vertices"), locale.text("Contour validation passed") if result.preview_status == "PREVIEW_VALID" else locale.text("Numeric uncertainty; writing unavailable.")]
 	var v: Dictionary = result.validation
 	var d: Dictionary = result.deviation
-	stats.text = "%s — geometry preview only; Apply unavailable\nOriginal / generated vertices: %d / %d\nRequested / actual: %s / %s\nFallback: %s (%s)  |  Repairs: %d\nPerimeter / area: %.2f / %.2f\nMin / max / mean edge: %.2f / %.2f / %.2f px\nEdge CV: %.3f\nTarget coverage: %.4f%%  |  Uncovered: %d  |  Foreign: %d\nObserved deviation: %.4f px\nSampling bound: %.4f px  |  Geometric upper: %.4f px\nLimit: %.2f px  |  Sampling step: %.2f px\nEngineering margin: %.3f px (not a proof)\nTime: %.1f ms\n%s" % [result.preview_status, controller.snapshot.polygon.size(), v.vertex_count, result.requested_mode, result.actual_mode, result.fallback_used, result.fallback_reason, result.repair_iterations, v.perimeter, v.area, v.min_edge_length, v.max_edge_length, v.mean_edge_length, v.edge_length_coefficient_of_variation, v.coverage * 100.0, v.uncovered_pixel_count, v.foreign_pixel_count, d.maximum, d.maximum_error_bound, d.upper_bound, spin.error.value, d.sampling_spacing, result.engineering_margin, result.processing_time_ms, result.numeric_uncertainty]
+	stats.text = locale.text("%s — geometry preview only; Apply unavailable\nOriginal / generated vertices: %d / %d\nRequested / actual: %s / %s\nFallback: %s (%s)  |  Repairs: %d\nPerimeter / area: %.2f / %.2f\nMin / max / mean edge: %.2f / %.2f / %.2f px\nEdge CV: %.3f\nTarget coverage: %.4f%%  |  Uncovered: %d  |  Foreign: %d\nObserved deviation: %.4f px\nSampling bound: %.4f px  |  Geometric upper: %.4f px\nLimit: %.2f px  |  Sampling step: %.2f px\nEngineering margin: %.3f px (not a proof)\nTime: %.1f ms\n%s") % [result.preview_status, controller.snapshot.polygon.size(), v.vertex_count, result.requested_mode, result.actual_mode, result.fallback_used, result.fallback_reason, result.repair_iterations, v.perimeter, v.area, v.min_edge_length, v.max_edge_length, v.mean_edge_length, v.edge_length_coefficient_of_variation, v.coverage * 100.0, v.uncovered_pixel_count, v.foreign_pixel_count, d.maximum, d.maximum_error_bound, d.upper_bound, spin.error.value, d.sampling_spacing, result.engineering_margin, result.processing_time_ms, result.numeric_uncertainty]
 
 func _export() -> void:
 	if not controller.result.get("valid", false):
-		stats.text = "Generate a valid preview before exporting."
+		stats.text = locale.text("Generate a valid preview before exporting.")
 		return
 	var extensions := ["*.json ; Contour JSON", "*.txt ; PackedVector2Array text", "*.json ; Statistics JSON", "*.png ; Preview PNG"]
 	file_dialog.clear_filters()
@@ -453,7 +559,7 @@ func _write_export(path: String) -> void:
 	var absolute_scene := ProjectSettings.globalize_path(scene_path).simplify_path() if not scene_path.is_empty() else ""
 	var destination := path.simplify_path()
 	if destination == source_path or (not absolute_scene.is_empty() and destination == absolute_scene):
-		stats.text = "Export refused: destination is the source texture or scene."
+		stats.text = locale.text("Export refused: destination is the source texture or scene.")
 		return
 	var result: Dictionary = controller.result
 	var vertices := []
@@ -473,7 +579,7 @@ func _write_export(path: String) -> void:
 	else:
 		var file := FileAccess.open(path, FileAccess.WRITE)
 		if file == null:
-			stats.text = "Export failed: " + str(FileAccess.get_open_error())
+			stats.text = locale.text("Export failed: ") + str(FileAccess.get_open_error())
 			return
 		if export_select.selected == 1:
 			var numbers := PackedStringArray()
@@ -484,4 +590,5 @@ func _write_export(path: String) -> void:
 			file.store_string(JSON.stringify({"coordinate_system": "texture pixels", "component_id": controller.component_id, "vertices": vertices}, "  "))
 		else:
 			file.store_string(JSON.stringify({"coordinate_system": "texture pixels", "component_id": controller.component_id, "requested_mode": result.requested_mode, "actual_mode": result.actual_mode, "fallback": result.fallback_used, "repair_iterations": result.repair_iterations, "validation": result.validation, "deviation": result.deviation, "numeric_uncertainty": result.numeric_uncertainty, "preview_status": result.preview_status}, "  "))
-	stats.text = "Export complete: " + path if error == OK else "Export failed: " + str(error)
+	stats.text = locale.text("Export complete: ") + path if error == OK else locale.text("Export failed: ") + str(error)
+	if summary != null: summary.text = stats.text

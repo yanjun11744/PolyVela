@@ -75,7 +75,7 @@ func _gui_input(event: InputEvent) -> void:
 		elif e.button_index == MOUSE_BUTTON_MIDDLE:
 			_panning = e.pressed
 		elif e.button_index == MOUSE_BUTTON_LEFT:
-			if e.pressed and Input.is_key_pressed(KEY_SPACE):
+			if e.pressed and (Input.is_key_pressed(KEY_SPACE) or selection_mode == 3):
 				_space_panning = true
 			elif not e.pressed and _space_panning:
 				_space_panning = false
