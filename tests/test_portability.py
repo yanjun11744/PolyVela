@@ -17,7 +17,7 @@ extends EditorPlugin
 func _enter_tree() -> void:
 \tcall_deferred("run")
 func count_docks(node: Node) -> int:
-\tvar count := 1 if node.name == "Polygon Workshop" else 0
+\tvar count := 1 if node.name == "PolyKit" else 0
 \tfor child in node.get_children():
 \t\tcount += count_docks(child)
 \treturn count

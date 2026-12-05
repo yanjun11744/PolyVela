@@ -3,7 +3,7 @@ extends RefCounted
 
 # Plugin-local catalog: no TranslationServer locale or project resources are changed.
 const ZH := {
- "Polygon Workshop": "多边形工作室", "Open Workshop": "编辑轮廓", "Select one Polygon2D.": "选择一个 Polygon2D 节点以编辑轮廓。",
+ "Contour applied. Use Undo to restore.": "已应用轮廓，可使用撤销恢复。", "Created unskinned polygon: ": "已创建未蒙皮多边形：", "Preparing preview…": "正在准备预览…", "Polygon Workshop": "多边形工作室", "Open Workshop": "编辑轮廓", "Select one Polygon2D.": "选择一个 Polygon2D 节点以编辑轮廓。",
  "Contour Settings": "轮廓设置", "Advanced Settings": "高级选项", "Selection": "选择方式", "Click Component": "点击选择", "Rectangle Selection": "框选", "Pan": "平移", "Match Existing Polygon": "匹配现有轮廓",
  "Fit Texture": "适应纹理", "Fit Component": "适应选区", "100% / Reset View": "重置视图", "Zoom In": "放大", "Zoom Out": "缩小",
  "Mode": "生成方式", "Auto": "自动（推荐）", "Preserve Shape": "保持形状", "Uniform": "均匀分布", "Adaptive": "自适应",

@@ -131,12 +131,25 @@ func run() -> void:
 	workshop._component_changed(0)
 	check(workshop.controller.component_id == -1, "none does not select component zero")
 	workshop._match_existing()
+	var match_deadline := Time.get_ticks_msec() + 30000
+	while workshop.controller.component_id != 2 and Time.get_ticks_msec() < match_deadline: await process_frame
 	check(workshop.controller.component_id == 2, "window matches existing polygon")
 	workshop._generate()
 	var deadline := Time.get_ticks_msec() + 30000
 	while workshop.controller.result.is_empty() and Time.get_ticks_msec() < deadline:
 		await process_frame
 	check(workshop.controller.result.get("valid", false) and workshop.viewport.generated.size() > 0, "window generates visible preview")
+	# Re-selecting the same component used to clear the cached reference array
+	# through the viewport's shared PackedVector2Array, breaking the next run.
+	workshop._point_selected(Vector2i(180, 700))
+	workshop._generate()
+	deadline = Time.get_ticks_msec() + 30000
+	while workshop.controller.result.is_empty() and Time.get_ticks_msec() < deadline: await process_frame
+	check(workshop.controller.result.get("valid", false) and workshop.viewport.generated.size() > 0, "reselecting the same component preserves cached reference")
+	workshop._generate()
+	deadline = Time.get_ticks_msec() + 30000
+	while workshop.controller.result.is_empty() and Time.get_ticks_msec() < deadline: await process_frame
+	check(workshop.controller.result.get("valid", false), "repeated generation remains valid")
 	if workshop.controller.result.get("valid", false):
 		for export_index in range(4):
 			workshop.export_select.select(export_index)
@@ -147,6 +160,15 @@ func run() -> void:
 	check(node.polygon == before_polygon and node.uv == before_uv and node.get_bone_weights(0) == before_weights, "window preview and exports leave geometry unchanged")
 	workshop._close_preview()
 	check(workshop.controller.result.is_empty() and workshop.viewport.generated.is_empty(), "closing preview invalidates its result")
+	workshop.show()
+	workshop._match_existing()
+	var close_start := Time.get_ticks_msec()
+	workshop._close_preview()
+	check(Time.get_ticks_msec() - close_start < 500 and not workshop.visible, "close does not wait for background matching")
+	var close_generation: int = workshop.controller.generation
+	var close_deadline := Time.get_ticks_msec() + 30000
+	while workshop.worker._thread != null and Time.get_ticks_msec() < close_deadline: await process_frame
+	check(workshop.controller.generation == close_generation and workshop.controller.result.is_empty(), "cancelled match cannot overwrite closed window")
 	var report: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/output/regression.json"))
 	var item: Dictionary = report.results[3].modes.auto
 	var reference := PackedVector2Array()

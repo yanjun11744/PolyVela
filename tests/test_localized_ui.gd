@@ -32,6 +32,29 @@ func run() -> void:
 	check(window.buttons.apply.text == "Apply Contour" and window.buttons.apply.disabled, "unskinned main action locked")
 	window._language_changed(0)
 	check(window.locale.choice == "follow", "follow editor choice")
+	window.viewport.mapper.zoom = 1.0
+	window.viewport.mapper.pan = Vector2.ZERO
+	var magnify := InputEventMagnifyGesture.new()
+	magnify.position = Vector2(40, 60)
+	magnify.factor = 1.2
+	var anchor: Vector2 = window.viewport.mapper.view_to_texture(magnify.position)
+	window.viewport._gui_input(magnify)
+	check(window.viewport.mapper.view_to_texture(magnify.position).distance_to(anchor) < 0.001, "trackpad zoom keeps anchor")
+	var pan := InputEventPanGesture.new()
+	pan.delta = Vector2(1, 2)
+	var previous: Vector2 = window.viewport.mapper.pan
+	window.viewport._gui_input(pan)
+	check(window.viewport.mapper.pan != previous, "trackpad pan changes view")
+	window.controller.component_id = 0
+	window.viewport.components = [{"id": 0}]
+	window.live_preview.button_pressed = true
+	window._close_preview()
+	check(window.summary.text.is_empty() and window.controller.result.is_empty(), "close clears stale status")
+	window.show()
+	window.activate_preview()
+	check(not window.debounce.is_stopped(), "reopen schedules a fresh live preview")
+	window._close_preview()
+	check(window.debounce.is_stopped(), "close cancels pending preview")
 	window.queue_free()
 	scene.queue_free()
 	print("Localized UI checks: ", checks, "; failures: ", failures)

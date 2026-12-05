@@ -108,6 +108,11 @@ func _run() -> void:
 				# dictionary containers are never modified by the worker afterward.
 				components.append({"id": c.id, "pixel_count": c.pixel_count, "bounds": c.bounds, "centroid": c.centroid, "mask": c.mask, "pixels": c.pixels.duplicate()})
 			result = {"valid": not analysis.has("error"), "kind": "analysis", "components": components, "error": analysis.get("error", "")}
+		elif request.get("kind", "preview") == "match":
+			_preview.snapshot["texture_contour"] = request.contour
+			_preview.minimum_area = request.minimum_area
+			result = _preview.choose_existing()
+			result["kind"] = "match"
 		else:
 			_preview.component_id = request.component_id
 			_preview.invalidate()

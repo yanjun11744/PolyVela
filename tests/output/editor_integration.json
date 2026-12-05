@@ -1,5 +1,5 @@
 {
-  "checks": 42,
+  "checks": 46,
   "component3_preview": {
     "direction": "reference_to_candidate",
     "limit": 3.0,
@@ -62,7 +62,7 @@
         "upper_bound": 2.682820573927,
         "valid": true
       },
-      "ms": 976,
+      "ms": 955,
       "status": "PREVIEW_VALID",
       "valid": true,
       "vertices": 50
@@ -89,7 +89,7 @@
         "upper_bound": 2.682820573927,
         "valid": true
       },
-      "ms": 3335,
+      "ms": 3228,
       "status": "PREVIEW_VALID",
       "valid": true,
       "vertices": 50
@@ -116,7 +116,7 @@
         "upper_bound": 2.4666886981841,
         "valid": true
       },
-      "ms": 1726,
+      "ms": 1744,
       "status": "PREVIEW_VALID",
       "valid": true,
       "vertices": 44
@@ -143,7 +143,7 @@
         "upper_bound": 2.58074189819973,
         "valid": true
       },
-      "ms": 1721,
+      "ms": 1732,
       "status": "PREVIEW_VALID",
       "valid": true,
       "vertices": 62

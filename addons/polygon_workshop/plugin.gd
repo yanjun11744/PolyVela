@@ -10,12 +10,14 @@ var selected_label: Label
 var open_button: Button
 var workshop: Window
 var selection: EditorSelection
+var quick_mode: OptionButton
+var quick_padding: SpinBox
 
 func _enter_tree() -> void:
 	dock = VBoxContainer.new()
-	dock.name = "Polygon Workshop"
+	dock.name = "PolyKit"
 	heading = Label.new()
-	heading.text = locale.text("Polygon Workshop")
+	heading.text = "PolyKit"
 	dock.add_child(heading)
 	selected_label = Label.new()
 	selected_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -28,7 +30,27 @@ func _enter_tree() -> void:
 	workshop = Workshop.new()
 	workshop.visible = false
 	workshop.language_changed.connect(_language_changed)
+	workshop.ready.connect(_bind_quick, CONNECT_ONE_SHOT)
 	add_child(workshop)
+	quick_mode = OptionButton.new()
+	for name in ["Auto", "Preserve Shape", "Uniform", "Adaptive"]: quick_mode.add_item(locale.text(name))
+	quick_mode.item_selected.connect(func(index: int) -> void:
+		if workshop.is_node_ready():
+			workshop.mode_select.select(index)
+			workshop._mode_changed(index)
+	)
+	dock.add_child(quick_mode)
+	quick_padding = SpinBox.new()
+	quick_padding.min_value = 0
+	quick_padding.max_value = 20
+	quick_padding.step = 1
+	quick_padding.suffix = "px"
+	quick_padding.value = 3
+	quick_padding.tooltip_text = locale.text("Padding (px)")
+	quick_padding.value_changed.connect(func(value: float) -> void:
+		if workshop.is_node_ready(): workshop.spin.padding.value = value
+	)
+	dock.add_child(quick_padding)
 	selection = EditorInterface.get_selection()
 	selection.selection_changed.connect(_selection_changed)
 	scene_changed.connect(_scene_changed)
@@ -59,12 +81,15 @@ func _selection_changed() -> void:
 		selected_label.text = "%s\n%d %s · %s" % [snapshot.name, snapshot.polygon.size(), locale.text("vertices"), locale.text("Skinned" if snapshot.has_weights else "Unskinned")]
 	else:
 		selected_label.text = locale.text("Select one Polygon2D.")
+	quick_mode.visible = snapshot.get("valid", false)
+	quick_padding.visible = snapshot.get("valid", false)
 	open_button.visible = snapshot.get("valid", false)
 	open_button.disabled = not snapshot.get("valid", false)
 	var root := EditorInterface.get_edited_scene_root()
 	var path := root.scene_file_path if is_instance_valid(root) else ""
 	if is_instance_valid(root) and is_instance_valid(node) and (node == root or root.is_ancestor_of(node)):
 		snapshot["path"] = str(root.get_path_to(node))
+	workshop.configure_write(root, get_undo_redo())
 	workshop.set_selection(node, snapshot, path)
 
 func _open_workshop() -> void:
@@ -73,10 +98,18 @@ func _open_workshop() -> void:
 
 func _language_changed(choice: String) -> void:
 	locale.choice = choice
-	heading.text = locale.text("Polygon Workshop")
+	heading.text = "PolyKit"
 	open_button.text = locale.text("Open Workshop")
+	quick_padding.tooltip_text = locale.text("Padding (px)")
+	for i in range(4): quick_mode.set_item_text(i, locale.text(["Auto", "Preserve Shape", "Uniform", "Adaptive"][i]))
 	var data: Dictionary = workshop.controller.snapshot
 	if data.get("valid", false):
 		selected_label.text = "%s\n%d %s · %s" % [data.name, data.polygon.size(), locale.text("vertices"), locale.text("Skinned" if data.has_weights else "Unskinned")]
 	else:
 		selected_label.text = locale.text("Select one Polygon2D.")
+
+func _bind_quick() -> void:
+	quick_padding.set_value_no_signal(workshop.spin.padding.value)
+	quick_mode.select(workshop.mode_select.selected)
+	workshop.spin.padding.value_changed.connect(func(value: float) -> void: quick_padding.set_value_no_signal(value))
+	workshop.mode_select.item_selected.connect(func(index: int) -> void: quick_mode.select(index))

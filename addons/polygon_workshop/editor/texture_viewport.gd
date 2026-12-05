@@ -64,7 +64,15 @@ func reset_view() -> void:
 	queue_redraw()
 
 func _gui_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton:
+	if event is InputEventMagnifyGesture:
+		if event.factor > 0.0: mapper.zoom_at(event.position, event.factor)
+		queue_redraw()
+		accept_event()
+	elif event is InputEventPanGesture:
+		mapper.pan -= event.delta * 10.0
+		queue_redraw()
+		accept_event()
+	elif event is InputEventMouseButton:
 		var e: InputEventMouseButton = event
 		if e.button_index == MOUSE_BUTTON_WHEEL_UP and e.pressed:
 			mapper.zoom_at(e.position, 1.15)
