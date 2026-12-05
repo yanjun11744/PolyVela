@@ -48,6 +48,23 @@ func run() -> void:
 	check(window.buttons.apply.text == "Apply Contour" and window.buttons.apply.disabled, "unskinned main action locked")
 	window._language_changed(0)
 	check(window.locale.choice == "follow", "follow editor choice")
+	var thumb_source := Image.create(4, 4, false, Image.FORMAT_RGBA8)
+	thumb_source.fill(Color.RED)
+	thumb_source.set_pixel(2, 2, Color.BLUE)
+	var thumb_mask := BitMap.new()
+	thumb_mask.create(Vector2i(4, 4))
+	thumb_mask.set_bit(2, 2, true)
+	var thumb_data := {"id": 0, "bounds": Rect2i(0, 0, 4, 4), "mask": thumb_mask, "pixels": [Vector2i(2, 2)]}
+	var thumb: Image = window._component_thumbnail(thumb_source, thumb_data).get_image()
+	var has_blue := false
+	var has_red := false
+	for y in range(thumb.get_height()):
+		for x in range(thumb.get_width()):
+			var color := thumb.get_pixel(x, y)
+			if color.a > 0.5:
+				if color.b > 0.9: has_blue = true
+				if color.r > 0.9: has_red = true
+	check(has_blue and not has_red, "component thumbnail excludes unrelated pixels")
 	window.viewport.mapper.zoom = 1.0
 	window.viewport.mapper.pan = Vector2.ZERO
 	var magnify := InputEventMagnifyGesture.new()

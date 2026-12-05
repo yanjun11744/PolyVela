@@ -33,6 +33,7 @@ var info: Label
 var status: Label
 var stats: RichTextLabel
 var component_list: OptionButton
+var _component_thumbnails := {}
 var mode_select: OptionButton
 var selection_select: OptionButton
 var tool_buttons := {}
@@ -542,6 +543,7 @@ func set_selection(node: Node, snapshot: Dictionary, edited_scene_path: String) 
 	generated_request = {}
 	if is_instance_valid(worker): worker.cancel()
 	_source_id += 1
+	_component_thumbnails.clear()
 	_image_bytes = PackedByteArray()
 	if snapshot.get("valid", false):
 		var image: Image = snapshot.image
@@ -626,10 +628,37 @@ func _refresh_components() -> void:
 	component_list.add_item(locale.text("None"), 2147483647)
 	for c in components:
 		if c.pixel_count >= controller.minimum_area:
-			component_list.add_item("%s %d — %d px" % [locale.text("Component"), c.id, c.pixel_count], c.id)
+			if not _component_thumbnails.has(c.id):
+				_component_thumbnails[c.id] = _component_thumbnail(controller.snapshot.image, c)
+			component_list.add_icon_item(_component_thumbnails[c.id], "%s %d — %d px" % [locale.text("Component"), c.id, c.pixel_count], c.id)
 	_set_component_selection(controller.component_id)
 	_refreshing = false
 	viewport.queue_redraw()
+
+func _component_thumbnail(source: Image, component: Dictionary) -> Texture2D:
+	# Sample only this component's mask; other components inside its bounding
+	# rectangle must never appear in the preview.
+	const SIZE := 40
+	var image := Image.create(SIZE, SIZE, false, Image.FORMAT_RGBA8)
+	image.fill(Color.TRANSPARENT)
+	var bounds: Rect2i = component.bounds
+	var mask: BitMap = component.mask
+	var scale := minf(float(SIZE - 4) / bounds.size.x, float(SIZE - 4) / bounds.size.y)
+	var width := maxi(1, roundi(bounds.size.x * scale))
+	var height := maxi(1, roundi(bounds.size.y * scale))
+	var offset := Vector2i((SIZE - width) / 2, (SIZE - height) / 2)
+	var visible_pixels := 0
+	for y in range(height):
+		for x in range(width):
+			var p := bounds.position + Vector2i(mini(bounds.size.x - 1, floori((x + 0.5) * bounds.size.x / width)), mini(bounds.size.y - 1, floori((y + 0.5) * bounds.size.y / height)))
+			if mask.get_bitv(p):
+				image.set_pixelv(offset + Vector2i(x, y), source.get_pixelv(p))
+				visible_pixels += 1
+	# Very thin components can fall between sampled pixels.
+	if visible_pixels == 0 and not component.pixels.is_empty():
+		var p: Vector2i = component.pixels[0]
+		image.set_pixel(SIZE / 2, SIZE / 2, source.get_pixelv(p))
+	return ImageTexture.create_from_image(image)
 
 func _set_component_selection(id: int) -> void:
 	for i in range(component_list.item_count):
@@ -698,6 +727,7 @@ func _parameter_changed(value: float, key: String) -> void:
 	if _refreshing: return
 	if key == "alpha":
 		controller.set_threshold(value)
+		_component_thumbnails.clear()
 		controller.component_data = []
 		viewport.components = []
 		component_list.clear()
