@@ -19,7 +19,9 @@ var generated_request := {}
 var locale = Localization.new()
 var localized_controls := []
 var localized_options := []
-var language_select: OptionButton
+var language_select: MenuButton
+var display_menu: MenuButton
+var zoom_edit: LineEdit
 var advanced: VBoxContainer
 var summary: Label
 var safety_notice: Label
@@ -78,12 +80,20 @@ func _close_preview() -> void:
 	if summary != null: summary.text = ""
 	if stats != null: stats.clear()
 
+const DISPLAY_ITEMS := [
+	["Original contour", "show_original", true], ["Vertices", "show_vertices", true],
+	["Texture", "show_texture", true], ["Generated contour", "show_generated", true],
+	["Reference contour", "show_reference", false], ["Simplified contour", "show_simplified", false],
+	["Protected vertices", "show_protected", false], ["Vertex indices", "show_indices", false],
+	["Components", "show_components", false], ["Deviation marker", "show_errors", false],
+	["Live Preview", "live_preview", true]
+]
+
 func _build() -> void:
 	var root := VBoxContainer.new()
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(root)
 	info = Label.new()
-	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	info.visible = false
 	root.add_child(info)
 	var tools := HBoxContainer.new()
@@ -93,23 +103,55 @@ func _build() -> void:
 	selection_select.selected = 1
 	selection_select.item_selected.connect(_selection_changed)
 	tools.add_child(selection_select)
-	for entry in [["Match Existing Polygon", "match", "ToolSelect"], ["Zoom Out", "out", "ZoomLess"], ["Zoom In", "in", "ZoomMore"], ["Fit Texture", "texture", "ZoomReset"], ["Fit Component", "component", "CenterView"], ["100% / Reset View", "reset", "Reload"]]:
-		var button := Button.new()
-		_localize(button, entry[0])
-		tools.add_child(button)
-		button.tooltip_text = locale.text(entry[0])
-		if button.has_theme_icon(entry[2], "EditorIcons"):
-			button.icon = button.get_theme_icon(entry[2], "EditorIcons")
-			button.text = ""
-			button.set_meta("icon_only", true)
-		button.pressed.connect(_view_action.bind(entry[1]))
+	_tool_button(tools, "Match Existing Polygon", "match", "ToolSelect", "↖")
+	tools.add_child(VSeparator.new())
+	_tool_button(tools, "Zoom Out", "out", "", "−")
+	zoom_edit = LineEdit.new()
+	zoom_edit.custom_minimum_size.x = 62
+	zoom_edit.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	zoom_edit.text = "100%"
+	zoom_edit.tooltip_text = locale.text("Zoom percentage")
+	zoom_edit.text_submitted.connect(_zoom_submitted)
+	zoom_edit.focus_exited.connect(func() -> void: _zoom_submitted(zoom_edit.text))
+	tools.add_child(zoom_edit)
+	_tool_button(tools, "Zoom In", "in", "", "+")
+	_tool_button(tools, "Fit Texture", "texture", "CenterView", "⌖")
+	_tool_button(tools, "Fit Component", "component", "", locale.text("Fit Component"))
+	display_menu = MenuButton.new()
+	_localize(display_menu, "Display")
+	display_menu.flat = true
+	tools.add_child(display_menu)
+	var display_popup := display_menu.get_popup()
+	for i in range(DISPLAY_ITEMS.size()):
+		var entry: Array = DISPLAY_ITEMS[i]
+		display_popup.add_check_item(locale.text(entry[0]), i)
+		display_popup.set_item_checked(i, entry[2])
+	display_popup.id_pressed.connect(_display_menu_selected)
+	var more := MenuButton.new()
+	_localize(more, "More")
+	more.flat = true
+	tools.add_child(more)
+	export_select = OptionButton.new()
+	_localized_items(export_select, ["Contour JSON", "PackedVector2Array text", "Statistics JSON", "Preview PNG"])
+	export_select.visible = false
+	root.add_child(export_select)
+	for i in range(export_select.item_count): more.get_popup().add_item(export_select.get_item_text(i), i)
+	more.get_popup().id_pressed.connect(func(id: int) -> void:
+		export_select.select(id)
+		_export()
+	)
+	more.set_meta("localized_export", true)
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tools.add_child(spacer)
-	language_select = OptionButton.new()
-	_localized_items(language_select, ["Follow Editor", "Simplified Chinese", "English"])
-	language_select.item_selected.connect(_language_changed)
+	language_select = MenuButton.new()
+	language_select.flat = true
+	_localize(language_select, "Language")
+	language_select.tooltip_text = locale.text("Language")
 	tools.add_child(language_select)
+	for name in ["Follow Editor", "Simplified Chinese", "English"]: language_select.get_popup().add_radio_check_item(locale.text(name))
+	language_select.get_popup().set_item_checked(0, true)
+	language_select.get_popup().id_pressed.connect(_language_changed)
 	var split := HSplitContainer.new()
 	split.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	root.add_child(split)
@@ -123,7 +165,22 @@ func _build() -> void:
 	viewport.point_selected.connect(_point_selected)
 	viewport.rectangle_selected.connect(_rectangle_selected)
 	viewport.status_changed.connect(func(text: String) -> void: status.text = text)
+	viewport.zoom_changed.connect(_sync_zoom)
 	split.add_child(viewport)
+	for entry in DISPLAY_ITEMS:
+		if entry[1] != "live_preview": viewport.set(entry[1], entry[2])
+	status = Label.new()
+	status.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	status.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	status.offset_left = 8
+	status.offset_right = 230
+	status.offset_top = -48
+	status.offset_bottom = -12
+	status.text = "X: —   Y: —"
+	status.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
+	status.add_theme_constant_override("shadow_offset_x", 1)
+	status.add_theme_constant_override("shadow_offset_y", 1)
+	viewport.add_child(status)
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size.x = 360 * (EditorInterface.get_editor_scale() if Engine.is_editor_hint() else 1.0)
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -143,12 +200,19 @@ func _build() -> void:
 	_add_row(side, "Component ID", component_list)
 	var advanced_button := Button.new()
 	advanced_button.toggle_mode = true
+	advanced_button.flat = true
+	advanced_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_localize(advanced_button, "Advanced Settings")
+	advanced_button.set_meta("disclosure", true)
+	advanced_button.text = "▸ " + locale.text("Advanced Settings")
 	side.add_child(advanced_button)
 	advanced = VBoxContainer.new()
 	advanced.visible = false
 	side.add_child(advanced)
-	advanced_button.toggled.connect(func(on: bool) -> void: advanced.visible = on)
+	advanced_button.toggled.connect(func(on: bool) -> void:
+		advanced.visible = on
+		advanced_button.text = ("▾ " if on else "▸ ") + locale.text("Advanced Settings")
+	)
 	_spin(advanced, "alpha", "Alpha threshold", 0.01, 1.0, 0.01, 0.08)
 	_spin(advanced, "area", "Minimum area (px²)", 1, 100000, 1, 10)
 	_spin(advanced, "tolerance", "Simplification (px)", 0, 10, 0.1, 1.5)
@@ -157,74 +221,51 @@ func _build() -> void:
 	_spin(advanced, "minimum", "Min spacing target (px)", 1, 30, 1, 5)
 	_spin(advanced, "maximum", "Max edge length (px)", 5, 150, 1, 30)
 	_spin(advanced, "sensitivity", "Curvature sensitivity", 0, 1, 0.05, 0.5)
-	live_preview = CheckBox.new()
-	_localize(live_preview, "Live Preview")
-	live_preview.button_pressed = true
-	side.add_child(live_preview)
-	live_preview.toggled.connect(func(on: bool) -> void:
-		buttons.generate.visible = not on
-		if on: _schedule_live()
-	)
-	var layers := HBoxContainer.new()
-	root.add_child(layers)
-	for entry in [["Original contour", "show_original", true], ["Vertices", "show_vertices", true]]:
-		_add_display_toggle(layers, entry)
-	var extra_button := Button.new()
-	extra_button.toggle_mode = true
-	_localize(extra_button, "Display")
-	layers.add_child(extra_button)
-	var extra := VBoxContainer.new()
-	extra.visible = false
-	side.add_child(extra)
-	extra_button.toggled.connect(func(on: bool) -> void: extra.visible = on)
-	for entry in [["Texture", "show_texture", true], ["Reference contour", "show_reference", false], ["Simplified contour", "show_simplified", false], ["Generated contour", "show_generated", true], ["Vertex indices", "show_indices", false], ["Components", "show_components", false], ["Protected vertices", "show_protected", false], ["Deviation marker", "show_errors", false]]:
-		_add_display_toggle(extra, entry)
 	var details := Button.new()
 	details.toggle_mode = true
+	details.flat = true
+	details.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_localize(details, "Details")
-	side.add_child(details)
+	details.set_meta("disclosure", true)
+	details.text = "▸ " + locale.text("Details")
+	advanced.add_child(details)
 	stats = RichTextLabel.new()
 	stats.fit_content = true
 	stats.scroll_active = false
 	stats.selection_enabled = true
 	stats.visible = false
-	side.add_child(stats)
-	details.toggled.connect(func(on: bool) -> void: stats.visible = on)
-	status = Label.new()
-	status.text = locale.text("Wheel: zoom at cursor  |  Middle drag: pan")
-	layers.add_child(status)
+	advanced.add_child(stats)
+	details.toggled.connect(func(on: bool) -> void:
+		stats.visible = on
+		details.text = ("▾ " if on else "▸ ") + locale.text("Details")
+	)
+	live_preview = CheckBox.new()
+	live_preview.visible = false
+	live_preview.button_pressed = true
+	side.add_child(live_preview)
+	live_preview.toggled.connect(_live_preview_changed)
 	summary = Label.new()
 	summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	side.add_child(summary)
 	safety_notice = Label.new()
 	safety_notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	side.add_child(safety_notice)
-	var bar := VBoxContainer.new()
+	var generate := Button.new()
+	_localize(generate, "Generate Preview")
+	generate.pressed.connect(_generate)
+	generate.visible = false
+	generate.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	side.add_child(generate)
+	buttons["generate"] = generate
+	var bar := HBoxContainer.new()
 	side.add_child(bar)
 	var reset := Button.new()
 	_localize(reset, "Reset Defaults")
 	reset.pressed.connect(_reset)
 	bar.add_child(reset)
-	var generate := Button.new()
-	_localize(generate, "Generate Preview")
-	generate.pressed.connect(_generate)
-	generate.visible = false
-	bar.add_child(generate)
-	buttons["generate"] = generate
-	export_select = OptionButton.new()
-	_localized_items(export_select, ["Contour JSON", "PackedVector2Array text", "Statistics JSON", "Preview PNG"])
-	export_select.visible = false
-	bar.add_child(export_select)
-	var more := MenuButton.new()
-	_localize(more, "More")
-	bar.add_child(more)
-	for i in range(export_select.item_count): more.get_popup().add_item(export_select.get_item_text(i), i)
-	more.get_popup().id_pressed.connect(func(id: int) -> void:
-		export_select.select(id)
-		_export()
-	)
-	more.set_meta("localized_export", true)
-	localized_controls.append([more, "More"])
+	var fill := Control.new()
+	fill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bar.add_child(fill)
 	var cancel := Button.new()
 	_localize(cancel, "Cancel")
 	cancel.pressed.connect(_close_preview)
@@ -236,7 +277,6 @@ func _build() -> void:
 	apply.tooltip_text = locale.text("Apply the validated contour. Changes can be undone.")
 	buttons["apply"] = apply
 	bar.add_child(apply)
-	# Compatibility for existing integration callers; no second visible action.
 	var create := Button.new()
 	create.disabled = true
 	create.visible = false
@@ -250,6 +290,44 @@ func _build() -> void:
 	_mode_changed(0)
 	_update_info()
 
+func _tool_button(parent: Control, label: String, action: String, icon_name: String, fallback: String) -> void:
+	var button := Button.new()
+	button.flat = true
+	button.tooltip_text = locale.text(label)
+	button.set_meta("icon_only", true)
+	button.text = fallback
+	if action == "component": button.set_meta("localized_fallback", true)
+	parent.add_child(button)
+	if not icon_name.is_empty() and button.has_theme_icon(icon_name, "EditorIcons"):
+		button.icon = button.get_theme_icon(icon_name, "EditorIcons")
+		button.text = ""
+	localized_controls.append([button, label])
+	button.pressed.connect(_view_action.bind(action))
+
+func _display_menu_selected(id: int) -> void:
+	if id < 0 or id >= DISPLAY_ITEMS.size(): return
+	var popup := display_menu.get_popup()
+	var enabled := not popup.is_item_checked(id)
+	popup.set_item_checked(id, enabled)
+	var property: String = DISPLAY_ITEMS[id][1]
+	if property == "live_preview": live_preview.button_pressed = enabled
+	else: _display_changed(enabled, property)
+
+func _live_preview_changed(enabled: bool) -> void:
+	if display_menu != null: display_menu.get_popup().set_item_checked(DISPLAY_ITEMS.size() - 1, enabled)
+	if buttons.has("generate"): buttons.generate.visible = not enabled
+	if enabled: _schedule_live()
+	elif is_instance_valid(debounce): debounce.stop()
+
+func _sync_zoom(zoom: float) -> void:
+	if is_instance_valid(zoom_edit) and not zoom_edit.has_focus(): zoom_edit.text = "%.1f%%" % (zoom * 100.0)
+
+func _zoom_submitted(text: String) -> void:
+	var value := text.strip_edges().trim_suffix("%").strip_edges()
+	if value.is_valid_float() and is_finite(value.to_float()) and value.to_float() > 0.0:
+		viewport.zoom_centered(clampf(value.to_float() / 100.0, 0.02, 32.0) / viewport.mapper.zoom)
+	zoom_edit.text = "%.1f%%" % (viewport.mapper.zoom * 100.0)
+
 func _localize(control: Control, source: String) -> void:
 	control.set("text", locale.text(source))
 	localized_controls.append([control, source])
@@ -262,24 +340,26 @@ func _language_changed(index: int) -> void:
 	locale.choice = ["follow", "zh_CN", "en"][index]
 	language_changed.emit(locale.choice)
 	title = "PolyVela"
+	for i in range(DISPLAY_ITEMS.size()): display_menu.get_popup().set_item_text(i, locale.text(DISPLAY_ITEMS[i][0]))
+	for i in range(3):
+		language_select.get_popup().set_item_text(i, locale.text(["Follow Editor", "Simplified Chinese", "English"][i]))
+		language_select.get_popup().set_item_checked(i, i == index)
+	zoom_edit.tooltip_text = locale.text("Zoom percentage")
+	language_select.tooltip_text = locale.text("Language")
 	for entry in localized_controls:
 		if is_instance_valid(entry[0]):
-			if not entry[0].has_meta("icon_only"): entry[0].set("text", locale.text(entry[1]))
-			else: entry[0].tooltip_text = locale.text(entry[1])
+			if entry[0].has_meta("disclosure"):
+				entry[0].text = ("▾ " if entry[0].button_pressed else "▸ ") + locale.text(entry[1])
+			elif not entry[0].has_meta("icon_only"): entry[0].set("text", locale.text(entry[1]))
+			else:
+				entry[0].tooltip_text = locale.text(entry[1])
+				if entry[0].has_meta("localized_fallback"): entry[0].text = locale.text(entry[1])
 			if entry[0].has_meta("localized_export"):
 				for i in range(4): entry[0].get_popup().set_item_text(i, locale.text(["Contour JSON", "PackedVector2Array text", "Statistics JSON", "Preview PNG"][i]))
 	for entry in localized_options:
 		for i in range(entry[1].size()): entry[0].set_item_text(i, locale.text(entry[1][i]))
 	_update_info()
 	_refresh_components()
-
-func _add_display_toggle(parent: Control, entry: Array) -> void:
-	var toggle := CheckBox.new()
-	_localize(toggle, entry[0])
-	toggle.button_pressed = entry[2]
-	viewport.set(entry[1], entry[2])
-	toggle.toggled.connect(_display_changed.bind(entry[1]))
-	parent.add_child(toggle)
 
 func _heading(parent: Control, text: String) -> void:
 	var label := Label.new()
@@ -511,8 +591,8 @@ func _clear_generated() -> void:
 func _view_action(action: String) -> void:
 	match action:
 		"match": _match_existing()
-		"out": viewport.mapper.zoom_at(viewport.size * 0.5, 1.0 / 1.15); viewport.queue_redraw()
-		"in": viewport.mapper.zoom_at(viewport.size * 0.5, 1.15); viewport.queue_redraw()
+		"out": viewport.zoom_centered(1.0 / 1.15)
+		"in": viewport.zoom_centered(1.15)
 		"texture": viewport.fit_texture()
 		"component": viewport.fit_component()
 		"reset": viewport.reset_view()

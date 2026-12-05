@@ -3,6 +3,7 @@ extends Control
 signal point_selected(point: Vector2i)
 signal rectangle_selected(rect: Rect2i)
 signal status_changed(text: String)
+signal zoom_changed(zoom: float)
 const Mapper = preload("../adapters/coordinate_mapper.gd")
 var mapper = Mapper.new()
 var texture: Texture2D
@@ -51,21 +52,30 @@ func _ready() -> void:
 func fit_texture() -> void:
 	if texture_size.x > 0 and texture_size.y > 0:
 		mapper.fit(Rect2(Vector2.ZERO, Vector2(texture_size)), size)
+		zoom_changed.emit(mapper.zoom)
 		queue_redraw()
 
 func fit_component() -> void:
 	if selected_id >= 0 and selected_id < components.size():
 		mapper.fit(Rect2(components[selected_id].bounds), size)
+		zoom_changed.emit(mapper.zoom)
 		queue_redraw()
 
 func reset_view() -> void:
 	mapper.zoom = 1.0
 	mapper.pan = (size - Vector2(texture_size)) * 0.5
+	zoom_changed.emit(mapper.zoom)
+	queue_redraw()
+
+func zoom_centered(factor: float) -> void:
+	mapper.zoom_at(size * 0.5, factor)
+	zoom_changed.emit(mapper.zoom)
 	queue_redraw()
 
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMagnifyGesture:
 		if event.factor > 0.0: mapper.zoom_at(event.position, event.factor)
+		zoom_changed.emit(mapper.zoom)
 		queue_redraw()
 		accept_event()
 	elif event is InputEventPanGesture:
@@ -76,9 +86,11 @@ func _gui_input(event: InputEvent) -> void:
 		var e: InputEventMouseButton = event
 		if e.button_index == MOUSE_BUTTON_WHEEL_UP and e.pressed:
 			mapper.zoom_at(e.position, 1.15)
+			zoom_changed.emit(mapper.zoom)
 			queue_redraw()
 		elif e.button_index == MOUSE_BUTTON_WHEEL_DOWN and e.pressed:
 			mapper.zoom_at(e.position, 1.0 / 1.15)
+			zoom_changed.emit(mapper.zoom)
 			queue_redraw()
 		elif e.button_index == MOUSE_BUTTON_MIDDLE:
 			_panning = e.pressed
@@ -117,7 +129,7 @@ func _gui_input(event: InputEvent) -> void:
 			if c.bounds.has_point(ip) and c.mask.get_bitv(ip):
 				hover_id = c.id
 				break
-		status_changed.emit("Zoom %.1f%%   Texture (%.1f, %.1f)" % [mapper.zoom * 100.0, p.x, p.y])
+		status_changed.emit("X: %.1f   Y: %.1f" % [p.x, p.y])
 		if show_components: queue_redraw()
 
 func _draw() -> void:

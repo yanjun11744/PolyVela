@@ -3,7 +3,7 @@ extends RefCounted
 
 # Plugin-local catalog: no TranslationServer locale or project resources are changed.
 const ZH := {
- "Apply the validated contour. Changes can be undone.": "应用已验证的轮廓，可使用撤销恢复。", "Generate a valid preview before applying.": "请先生成通过验证的预览。", "The original remains visible; the two nodes overlap.": "原节点仍然显示，两个节点会重叠。", "Ready to apply; changes can be undone.": "可应用轮廓；修改可撤销。", "Cannot apply: ": "无法应用：", "Contour applied. Use Undo to restore.": "已应用轮廓，可使用撤销恢复。", "Created unskinned polygon: ": "已创建未蒙皮多边形：", "Preparing preview…": "正在准备预览…", "PolyVela": "多边形工作室", "Open Workshop": "编辑轮廓", "Select one Polygon2D.": "选择一个 Polygon2D 节点以编辑轮廓。",
+ "Apply the validated contour. Changes can be undone.": "应用已验证的轮廓，可使用撤销恢复。", "Generate a valid preview before applying.": "请先生成通过验证的预览。", "The original remains visible; the two nodes overlap.": "原节点仍然显示，两个节点会重叠。", "Ready to apply; changes can be undone.": "可应用轮廓；修改可撤销。", "Cannot apply: ": "无法应用：", "Contour applied. Use Undo to restore.": "已应用轮廓，可使用撤销恢复。", "Created unskinned polygon: ": "已创建未蒙皮多边形：", "Zoom percentage": "缩放比例", "Preparing preview…": "正在准备预览…", "PolyVela": "多边形工作室", "Open Workshop": "编辑轮廓", "Select one Polygon2D.": "选择一个 Polygon2D 节点以编辑轮廓。",
  "Contour Settings": "轮廓设置", "Advanced Settings": "高级选项", "Selection": "选择方式", "Click Component": "点击选择", "Rectangle Selection": "框选", "Pan": "平移", "Match Existing Polygon": "匹配现有轮廓",
  "Fit Texture": "适应纹理", "Fit Component": "适应选区", "100% / Reset View": "重置视图", "Zoom In": "放大", "Zoom Out": "缩小",
  "Mode": "生成方式", "Auto": "自动（推荐）", "Preserve Shape": "保持形状", "Uniform": "均匀分布", "Adaptive": "自适应",
