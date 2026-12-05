@@ -1,12 +1,22 @@
-# PolyVela
+<h1 align="center">PolyVela</h1>
 
-**在 Godot 编辑器中，将透明贴图转换为可编辑的 Polygon2D 轮廓。**
+<p align="center"><strong>在 Godot 编辑器中，将透明贴图转换为可编辑的 Polygon2D 轮廓。</strong></p>
+
+<p align="center">
+  <a href="https://github.com/yanjun11744/PolyVela/releases/tag/v0.4.0"><img alt="发行版：0.4.0 预览版" src="https://img.shields.io/badge/release-0.4.0%20preview-5865F2?style=flat-square"></a>
+  <img alt="已测试：Godot 4.7.2" src="https://img.shields.io/badge/tested%20with-Godot%204.7.2-478CBF?style=flat-square&amp;logo=godotengine&amp;logoColor=white">
+  <a href="LICENSE"><img alt="许可证：MIT" src="https://img.shields.io/badge/license-MIT-3DA639?style=flat-square"></a>
+  <img alt="语言：英语和中文" src="https://img.shields.io/badge/languages-English%20%7C%20%E4%B8%AD%E6%96%87-6C757D?style=flat-square">
+</p>
 
 PolyVela 可以识别贴图中的独立组件，生成和验证轮廓，并通过 Godot 撤销/重做安全应用。使用侧边面板快速处理，也可以打开可视化工作区进行更细致的调整。
 
 [English](README.md) · [下载发行版](https://github.com/yanjun11744/PolyVela/releases) · [报告问题](https://github.com/yanjun11744/PolyVela/issues)
 
-> **早期预览版 · Godot 4.7.2** — 项目仍在开发中。写入前会执行安全检查，但不同平台和编辑器配置下的完整交互验收尚未完成，建议先在场景副本中试用。
+> [!IMPORTANT]
+> **早期预览版 · Godot 4.7.2**
+>
+> 写入前会执行安全检查，但不同平台和编辑器配置下的完整交互验收尚未完成，建议先在场景副本中试用。
 
 ## 功能
 
@@ -23,7 +33,8 @@ PolyVela 可以识别贴图中的独立组件，生成和验证轮廓，并通�
 2. 在 Godot 的 **项目 → 项目设置 → 插件** 中启用 **PolyVela**。
 3. 选择一个 `Polygon2D` 节点，使用 PolyVela 侧边面板。
 
-Godot 编辑器插件需要**按项目安装**。当前版本使用 **Godot 4.7.2** 开发和测试，尚未确认其他版本的兼容性。
+> [!NOTE]
+> Godot 编辑器插件需要**按项目安装**。当前版本使用 **Godot 4.7.2** 开发和测试，尚未确认其他版本的兼容性。
 
 ## 快速开始
 

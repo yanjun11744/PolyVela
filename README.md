@@ -1,12 +1,22 @@
-# PolyVela
+<h1 align="center">PolyVela</h1>
 
-**Turn transparent textures into editable Polygon2D contours, right inside Godot.**
+<p align="center"><strong>Turn transparent textures into editable Polygon2D contours, right inside Godot.</strong></p>
+
+<p align="center">
+  <a href="https://github.com/yanjun11744/PolyVela/releases/tag/v0.4.0"><img alt="Release: 0.4.0 preview" src="https://img.shields.io/badge/release-0.4.0%20preview-5865F2?style=flat-square"></a>
+  <img alt="Tested with Godot 4.7.2" src="https://img.shields.io/badge/tested%20with-Godot%204.7.2-478CBF?style=flat-square&amp;logo=godotengine&amp;logoColor=white">
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-3DA639?style=flat-square"></a>
+  <img alt="Languages: English and Chinese" src="https://img.shields.io/badge/languages-English%20%7C%20%E4%B8%AD%E6%96%87-6C757D?style=flat-square">
+</p>
 
 PolyVela is an editor plugin for selecting a texture component, generating a contour, checking its coverage, and applying the result with undo/redo. Use the compact dock for a quick pass, or open the visual workspace for finer control.
 
 [简体中文](README.zh-CN.md) · [Releases](https://github.com/yanjun11744/PolyVela/releases) · [Report an issue](https://github.com/yanjun11744/PolyVela/issues)
 
-> **Early preview · Godot 4.7.2** — PolyVela is under active development. Scene writes are guarded, but full interactive validation across platforms and editor configurations is still in progress. Try it on a copy of your scene first.
+> [!IMPORTANT]
+> **Early preview · Godot 4.7.2**
+>
+> Scene writes are guarded, but full interactive validation across platforms and editor configurations is still in progress. Try PolyVela on a copy of your scene first.
 
 ## Highlights
 
@@ -23,7 +33,8 @@ PolyVela is an editor plugin for selecting a texture component, generating a con
 2. In Godot, open **Project → Project Settings → Plugins** and enable **PolyVela**.
 3. Select a `Polygon2D` node to show the PolyVela dock.
 
-Godot editor plugins are installed **per project**. This version was developed and tested with **Godot 4.7.2**; compatibility with other versions has not been established.
+> [!NOTE]
+> Godot editor plugins are installed **per project**. This version was developed and tested with **Godot 4.7.2**; compatibility with other versions has not been established.
 
 ## Quick start
 
