@@ -3,18 +3,20 @@ import hashlib
 import json
 import subprocess
 from pathlib import Path
+import os
+import shutil
 
 project = Path(__file__).resolve().parent.parent
+godot = os.environ.get('GODOT') or shutil.which('godot') or '/Applications/Godot.app/Contents/MacOS/Godot'
 assets = [
-    Path('/Users/yanjun/文档/PaperStudio/PaperAssets/Godot/asset-workshop-2/assets/subcomponent.png'),
-    Path('/Users/yanjun/文档/PaperStudio/PaperAssets/Godot/asset-workshop-2/character.tscn'),
-    project / 'tests/fixtures/subcomponent.png',
-    project / 'tests/fixtures/workshop_fixture.tscn',
+    project / 'tests/fixtures/gBot_pieces.png',
+    project / 'tests/fixtures/gbot_fixture.tscn',
 ]
+
 def hashes():
     return {str(p): hashlib.sha256(p.read_bytes()).hexdigest() for p in assets}
 before = hashes()
-run = subprocess.run(['/Applications/Godot.app/Contents/MacOS/Godot', '--headless', '--path', str(project), '--script', 'res://tests/test_editor_integration.gd'], text=True, capture_output=True)
+run = subprocess.run([godot, '--headless', '--path', str(project), '--script', 'res://tests/test_editor_integration.gd'], text=True, capture_output=True)
 after = hashes()
 result = {'before': before, 'after': after, 'unchanged': before == after, 'exit_code': run.returncode, 'stdout': run.stdout, 'stderr': run.stderr}
 (project / 'tests/output/protection_report.json').write_text(json.dumps(result, indent=2, ensure_ascii=False))

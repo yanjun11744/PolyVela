@@ -1,8 +1,8 @@
 extends SceneTree
-const Pipeline = preload("res://addons/polygon_workshop/core/contour_pipeline.gd")
-const Alpha = preload("res://addons/polygon_workshop/core/alpha_mask.gd")
-const Components = preload("res://addons/polygon_workshop/core/connected_components.gd")
-const Quality = preload("res://addons/polygon_workshop/core/contour_quality.gd")
+const Pipeline = preload("res://addons/polyvela/core/contour_pipeline.gd")
+const Alpha = preload("res://addons/polyvela/core/alpha_mask.gd")
+const Components = preload("res://addons/polyvela/core/connected_components.gd")
+const Quality = preload("res://addons/polyvela/core/contour_quality.gd")
 
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
@@ -23,9 +23,9 @@ func _initialize() -> void:
 	var components := Components.find(mask)
 	var components_ms := (Time.get_ticks_usec() - t) / 1000.0
 	var analysis := {"size": image.get_size(), "mask": mask, "components": components, "threshold": 0.08}
-	var id := Components.at_point(components, Vector2i(180, 700))
+	var id := Components.at_point(components, Vector2i(430, 200))
 	if id < 0:
-		printerr("NearArm selection failed")
+		printerr("GBot body selection failed")
 		quit(1)
 		return
 	var entries := []
@@ -67,7 +67,7 @@ func _initialize() -> void:
 		t = Time.get_ticks_usec()
 		var result := Pipeline.generate(analysis, component.id, 3, 1.5, 15.0)
 		regression.append({"id": component.id, "pixels": component.pixel_count, "bounds": str(component.bounds), "valid": result.valid, "errors": result.errors, "vertices": result.get("vertex_count", 0), "coverage": result.get("coverage", 0), "elapsed_ms": (Time.get_ticks_usec() - t) / 1000.0})
-	var report := {"image": args[0], "threshold": 0.08, "near_arm_id": id, "scan_count": entries.size(), "max_deviation_limit": 3.0, "deviation_sampling_spacing": 2.0, "acceptance": "graded sampling; observed maximum + spacing/2 <= 3 px", "repair_during_scan": false, "entries": entries, "chosen": chosen, "components": regression, "preparation": prep, "timing": {"image_loading_ms": load_ms, "alpha_mask_ms": mask_ms, "connected_components_ms": components_ms, "total_ms": (Time.get_ticks_usec() - all_start) / 1000.0}}
+	var report := {"image": args[0], "threshold": 0.08, "selected_component_id": id, "scan_count": entries.size(), "max_deviation_limit": 3.0, "deviation_sampling_spacing": 2.0, "acceptance": "graded sampling; observed maximum + spacing/2 <= 3 px", "repair_during_scan": false, "entries": entries, "chosen": chosen, "components": regression, "preparation": prep, "timing": {"image_loading_ms": load_ms, "alpha_mask_ms": mask_ms, "connected_components_ms": components_ms, "total_ms": (Time.get_ticks_usec() - all_start) / 1000.0}}
 	var f := FileAccess.open(args[1], FileAccess.WRITE)
 	if f == null:
 		quit(2)

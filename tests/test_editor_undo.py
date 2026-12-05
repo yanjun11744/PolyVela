@@ -1,11 +1,14 @@
 """Exercise the real EditorUndoRedoManager in an isolated temporary project."""
 import json, shutil, subprocess
 from pathlib import Path
+import os
+import shutil
 project = Path(__file__).resolve().parent.parent
+godot = os.environ.get('GODOT') or shutil.which('godot') or '/Applications/Godot.app/Contents/MacOS/Godot'
 root = project / 'tests/output/editor_undo_project'
 if root.exists(): shutil.rmtree(root)
 (root/'addons').mkdir(parents=True)
-shutil.copytree(project/'addons/polygon_workshop', root/'addons/polygon_workshop', ignore=shutil.ignore_patterns('*.uid','*.import'))
+shutil.copytree(project/'addons/polyvela', root/'addons/polyvela', ignore=shutil.ignore_patterns('*.uid','*.import'))
 test = root/'addons/undo_test'
 test.mkdir()
 (test/'plugin.cfg').write_text('[plugin]\nname="Undo Test"\ndescription="Temporary editor transaction test"\nauthor="Test"\nversion="1"\nscript="plugin.gd"\n')
@@ -13,9 +16,9 @@ test.mkdir()
 (root/'edit.tscn').write_text('[gd_scene format=3]\n\n[node name="Root" type="Node2D"]\n\n[node name="Target" type="Polygon2D" parent="."]\n')
 (test/'plugin.gd').write_text('''@tool
 extends EditorPlugin
-const Snapshot = preload("res://addons/polygon_workshop/adapters/polygon2d_snapshot.gd")
-const Writer = preload("res://addons/polygon_workshop/adapters/polygon2d_writer.gd")
-const Preview = preload("res://addons/polygon_workshop/editor/preview_controller.gd")
+const Snapshot = preload("res://addons/polyvela/adapters/polygon2d_snapshot.gd")
+const Writer = preload("res://addons/polyvela/adapters/polygon2d_writer.gd")
+const Preview = preload("res://addons/polyvela/editor/preview_controller.gd")
 func _enter_tree() -> void:
 \tcall_deferred("run")
 func run() -> void:
@@ -68,7 +71,7 @@ func write_report(data: Dictionary) -> void:
 \tf.store_string(JSON.stringify(data))
 \tprint("EDITOR UNDO RESULT ", JSON.stringify(data))
 ''')
-run = subprocess.run(['/Applications/Godot.app/Contents/MacOS/Godot','--headless','--editor','--path',str(root),'--quit-after','180'], capture_output=True,text=True)
+run = subprocess.run([godot,'--headless','--editor','--path',str(root),'--quit-after','180'], capture_output=True,text=True)
 result = json.loads((root/'result.json').read_text()) if (root/'result.json').exists() else {}
 valid = run.returncode == 0 and all(result.get(k, False) for k in ['applied','undone','redone','added','removed','restored']) and 'SCRIPT ERROR' not in run.stderr and 'ERROR:' not in run.stderr
 (project/'tests/output/editor_undo_report.json').write_text(json.dumps({'result':result,'valid':valid,'stderr':run.stderr,'exit_code':run.returncode},indent=2))

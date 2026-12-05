@@ -1,6 +1,6 @@
 extends SceneTree
-const Workshop = preload("res://addons/polygon_workshop/editor/workshop_window.gd")
-const Reader = preload("res://addons/polygon_workshop/adapters/polygon2d_reader.gd")
+const Workshop = preload("res://addons/polyvela/editor/workshop_window.gd")
+const Reader = preload("res://addons/polyvela/adapters/polygon2d_reader.gd")
 var checks := 0
 var failures := 0
 func check(value: bool, label: String) -> void:
@@ -11,12 +11,12 @@ func check(value: bool, label: String) -> void:
 func _initialize() -> void: call_deferred("run")
 func run() -> void:
 	var original_locale := TranslationServer.get_locale()
-	var scene := (load("res://tests/fixtures/workshop_fixture.tscn") as PackedScene).instantiate()
+	var scene := (load("res://tests/fixtures/gbot_fixture.tscn") as PackedScene).instantiate()
 	get_root().add_child(scene)
 	var window := Workshop.new()
 	get_root().add_child(window)
 	await process_frame
-	var skin: Polygon2D = scene.get_node("NearArm_Skinned")
+	var skin: Polygon2D = scene.get_node("GBotBody_Skinned")
 	window.set_selection(skin, Reader.read(skin), "")
 	window._language_changed(1)
 	check(window.mode_select.get_item_text(0) == "自动（推荐）", "Chinese mode")

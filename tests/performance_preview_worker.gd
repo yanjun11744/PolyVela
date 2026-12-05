@@ -1,16 +1,16 @@
 extends SceneTree
-const Worker = preload("res://addons/polygon_workshop/editor/preview_worker.gd")
+const Worker = preload("res://addons/polyvela/editor/preview_worker.gd")
 var received: Dictionary = {}
 var worker: Node
 var generation := 0
 func _initialize() -> void:
 	call_deferred("run")
 func run() -> void:
-	var image := Image.load_from_file("res://tests/fixtures/subcomponent.png")
+	var image := Image.load_from_file("res://tests/fixtures/gBot_pieces.png")
 	worker = Worker.new()
 	get_root().add_child(worker)
 	worker.completed.connect(func(id: int, result: Dictionary) -> void: received[id] = result)
-	var input := {"source_id": 1, "width": image.get_width(), "height": image.get_height(), "mipmaps": image.has_mipmaps(), "format": image.get_format(), "bytes": image.get_data(), "component_id": 2, "threshold": 0.08, "mode": "uniform", "padding": 2, "options": {"spacing": 15.0, "min_spacing": 5.0, "max_edge": 30.0, "max_error": 3.0, "tolerance": 1.5}}
+	var input := {"source_id": 1, "width": image.get_width(), "height": image.get_height(), "mipmaps": image.has_mipmaps(), "format": image.get_format(), "bytes": image.get_data(), "component_id": 1, "threshold": 0.08, "mode": "uniform", "padding": 2, "options": {"spacing": 15.0, "min_spacing": 5.0, "max_edge": 30.0, "max_error": 3.0, "tolerance": 1.5}}
 	var rows := []
 	for scenario in ["first_analysis", "cached_analysis", "cached_analysis", "cached_analysis", "spacing", "spacing", "spacing", "mode", "mode", "mode", "component", "component", "component"]:
 		generation += 1
@@ -19,7 +19,7 @@ func run() -> void:
 		if scenario.ends_with("analysis"): request.kind = "analysis"
 		if scenario == "spacing": request.options.spacing = 10.0 + float(generation % 3) * 5.0
 		if scenario == "mode": request.mode = ["preserve", "uniform", "adaptive"][generation % 3]
-		if scenario == "component": request.component_id = 2 + generation % 2
+		if scenario == "component": request.component_id = 4 + generation % 2
 		var start := Time.get_ticks_usec()
 		worker.submit(request)
 		var submitted := Time.get_ticks_usec()

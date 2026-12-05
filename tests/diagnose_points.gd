@@ -1,6 +1,6 @@
 extends SceneTree
-const Pipeline = preload("res://addons/polygon_workshop/core/contour_pipeline.gd")
-const Resampler = preload("res://addons/polygon_workshop/core/contour_resampler.gd")
+const Pipeline = preload("res://addons/polyvela/core/contour_pipeline.gd")
+const Resampler = preload("res://addons/polyvela/core/contour_resampler.gd")
 func inside(p: Vector2, poly: PackedVector2Array) -> bool:
 	var yes := false
 	var j := poly.size() - 1

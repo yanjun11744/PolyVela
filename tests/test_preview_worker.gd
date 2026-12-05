@@ -1,6 +1,6 @@
 extends SceneTree
-const Worker = preload("res://addons/polygon_workshop/editor/preview_worker.gd")
-const Preview = preload("res://addons/polygon_workshop/editor/preview_controller.gd")
+const Worker = preload("res://addons/polyvela/editor/preview_worker.gd")
+const Preview = preload("res://addons/polyvela/editor/preview_controller.gd")
 var received := []
 var failures := 0
 var checks := 0

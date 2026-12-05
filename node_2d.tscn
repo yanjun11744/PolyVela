@@ -1,0 +1,10 @@
+[gd_scene format=3 uid="uid://brb4qinxm2eub"]
+
+[ext_resource type="Texture2D" uid="uid://d1fg4aok8wfjl" path="res://tests/fixtures/gBot_pieces.png" id="1_wtcfe"]
+
+[node name="Node2D" type="Node2D" unique_id=544838660]
+
+[node name="Polygon2D" type="Polygon2D" parent="." unique_id=1339688833]
+texture = ExtResource("1_wtcfe")
+polygon = PackedVector2Array(87.143005, -12.8573, 9.428711, 3.1427002, 13.428711, 357.99982, 135.143, 378.57123, 155.71442, 296.28552, 164.28583, -5.428726)
+uv = PackedVector2Array(87.143005, -12.8573, 9.428711, 3.1427002, 13.428711, 357.99982, 135.143, 378.57123, 155.71442, 296.28552, 164.28583, -5.428726)

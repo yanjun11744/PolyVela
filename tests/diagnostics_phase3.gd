@@ -1,9 +1,9 @@
 extends SceneTree
-const Pipeline = preload("res://addons/polygon_workshop/core/contour_pipeline.gd")
-const Reference = preload("res://addons/polygon_workshop/core/contour_reference.gd")
-const Validator = preload("res://addons/polygon_workshop/core/contour_validator.gd")
-const Deviation = preload("res://addons/polygon_workshop/core/contour_deviation.gd")
-const Resampler = preload("res://addons/polygon_workshop/core/contour_resampler.gd")
+const Pipeline = preload("res://addons/polyvela/core/contour_pipeline.gd")
+const Reference = preload("res://addons/polyvela/core/contour_reference.gd")
+const Validator = preload("res://addons/polyvela/core/contour_validator.gd")
+const Deviation = preload("res://addons/polyvela/core/contour_deviation.gd")
+const Resampler = preload("res://addons/polyvela/core/contour_resampler.gd")
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
 	var image := Image.new()

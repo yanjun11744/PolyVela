@@ -2,3 +2,7 @@
 *.gd.uid
 *.import
 tests/output/portability/
+
+# Generated test artifacts
+/tests/output/
+.DS_Store

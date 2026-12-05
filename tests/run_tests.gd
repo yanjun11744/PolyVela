@@ -1,16 +1,16 @@
 extends SceneTree
 
-const SafeSimplify = preload("res://addons/polygon_workshop/core/contour_simplify.gd")
-const Reference = preload("res://addons/polygon_workshop/core/contour_reference.gd")
-const Repair = preload("res://addons/polygon_workshop/core/contour_repair.gd")
-const Auto = preload("res://addons/polygon_workshop/core/contour_auto.gd")
-const Cache = preload("res://addons/polygon_workshop/core/contour_cache.gd")
-const Pipeline = preload("res://addons/polygon_workshop/core/contour_pipeline.gd")
-const Components = preload("res://addons/polygon_workshop/core/connected_components.gd")
-const Resampler = preload("res://addons/polygon_workshop/core/contour_resampler.gd")
-const Quality = preload("res://addons/polygon_workshop/core/contour_quality.gd")
-const Deviation = preload("res://addons/polygon_workshop/core/contour_deviation.gd")
-const Validator = preload("res://addons/polygon_workshop/core/contour_validator.gd")
+const SafeSimplify = preload("res://addons/polyvela/core/contour_simplify.gd")
+const Reference = preload("res://addons/polyvela/core/contour_reference.gd")
+const Repair = preload("res://addons/polyvela/core/contour_repair.gd")
+const Auto = preload("res://addons/polyvela/core/contour_auto.gd")
+const Cache = preload("res://addons/polyvela/core/contour_cache.gd")
+const Pipeline = preload("res://addons/polyvela/core/contour_pipeline.gd")
+const Components = preload("res://addons/polyvela/core/connected_components.gd")
+const Resampler = preload("res://addons/polyvela/core/contour_resampler.gd")
+const Quality = preload("res://addons/polyvela/core/contour_quality.gd")
+const Deviation = preload("res://addons/polyvela/core/contour_deviation.gd")
+const Validator = preload("res://addons/polyvela/core/contour_validator.gd")
 var failures := 0
 var checks := 0
 

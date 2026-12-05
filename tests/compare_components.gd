@@ -1,7 +1,7 @@
 extends SceneTree
 const Old = preload("res://tests/baseline_connected.gd")
-const New = preload("res://addons/polygon_workshop/core/connected_components.gd")
-const Alpha = preload("res://addons/polygon_workshop/core/alpha_mask.gd")
+const New = preload("res://addons/polyvela/core/connected_components.gd")
+const Alpha = preload("res://addons/polyvela/core/alpha_mask.gd")
 func _initialize() -> void:
 	var im := Image.new()
 	im.load(OS.get_cmdline_user_args()[0])

@@ -1,6 +1,6 @@
 extends SceneTree
-const Pipeline = preload("res://addons/polygon_workshop/core/contour_pipeline.gd")
-const Components = preload("res://addons/polygon_workshop/core/connected_components.gd")
+const Pipeline = preload("res://addons/polyvela/core/contour_pipeline.gd")
+const Components = preload("res://addons/polyvela/core/connected_components.gd")
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
 	if args.size() < 3:

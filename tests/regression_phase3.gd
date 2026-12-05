@@ -1,7 +1,7 @@
 extends SceneTree
-const Pipeline = preload("res://addons/polygon_workshop/core/contour_pipeline.gd")
-const Reference = preload("res://addons/polygon_workshop/core/contour_reference.gd")
-const Auto = preload("res://addons/polygon_workshop/core/contour_auto.gd")
+const Pipeline = preload("res://addons/polyvela/core/contour_pipeline.gd")
+const Reference = preload("res://addons/polyvela/core/contour_reference.gd")
+const Auto = preload("res://addons/polyvela/core/contour_auto.gd")
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
 	if args.size() < 2:

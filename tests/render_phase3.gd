@@ -1,6 +1,6 @@
 extends SceneTree
-const Pipeline = preload("res://addons/polygon_workshop/core/contour_pipeline.gd")
-const Resampler = preload("res://addons/polygon_workshop/core/contour_resampler.gd")
+const Pipeline = preload("res://addons/polyvela/core/contour_pipeline.gd")
+const Resampler = preload("res://addons/polyvela/core/contour_resampler.gd")
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
 	if args.size() < 3:
@@ -50,7 +50,7 @@ func _initialize() -> void:
 			_draw(before_image, _to_array(before), crop.position, Color.ORANGE)
 			var after_image := base.duplicate()
 			_draw(after_image, row.modes.uniform.polygon, crop.position, Color.DODGER_BLUE)
-			_join([before_image, after_image]).save_png(args[2].path_join("repair/near_arm_uniform.png"))
+			_join([before_image, after_image]).save_png(args[2].path_join("repair/component_uniform.png"))
 			_join([base, before_image, after_image, image_auto]).save_png(args[2].path_join("comparison.png"))
 	quit()
 func _base(source: Image, rect: Rect2i) -> Image:

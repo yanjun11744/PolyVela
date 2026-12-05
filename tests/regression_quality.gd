@@ -1,6 +1,6 @@
 extends SceneTree
-const Pipeline = preload("res://addons/polygon_workshop/core/contour_pipeline.gd")
-const Quality = preload("res://addons/polygon_workshop/core/contour_quality.gd")
+const Pipeline = preload("res://addons/polyvela/core/contour_pipeline.gd")
+const Quality = preload("res://addons/polyvela/core/contour_quality.gd")
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
 	if args.size() < 2:
@@ -14,7 +14,7 @@ func _initialize() -> void:
 	var results := []
 	for c in analysis.components:
 		var base := Pipeline.generate(analysis, c.id, 3, 1.5, 15.0)
-		var row := {"id": c.id, "name": "NearArm" if c.id == 2 else "Component " + str(c.id), "pixels": c.pixel_count, "bounds": str(c.bounds), "base_valid": base.valid, "base_errors": base.errors, "modes": {}}
+		var row := {"id": c.id, "name": "Component " + str(c.id), "pixels": c.pixel_count, "bounds": str(c.bounds), "base_valid": base.valid, "base_errors": base.errors, "modes": {}}
 		if base.has("padded"):
 			var others := []
 			for other in analysis.components:

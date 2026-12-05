@@ -1,6 +1,6 @@
 extends SceneTree
-const Pipeline = preload("res://addons/polygon_workshop/core/contour_pipeline.gd")
-const Reference = preload("res://addons/polygon_workshop/core/contour_reference.gd")
+const Pipeline = preload("res://addons/polyvela/core/contour_pipeline.gd")
+const Reference = preload("res://addons/polyvela/core/contour_reference.gd")
 func _initialize() -> void:
 	var image := Image.new()
 	if image.load(OS.get_cmdline_user_args()[0]) != OK:

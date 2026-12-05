@@ -1,38 +1,38 @@
 {
   "checks": 46,
-  "component3_preview": {
+  "component4_preview": {
     "direction": "reference_to_candidate",
     "limit": 3.0,
-    "maximum": 2.49874528707011,
+    "maximum": 2.49946845144496,
     "maximum_error_bound": 0.125,
     "maximum_point": [
-      561.0,
-      864.0
+      257.0,
+      612.0
     ],
-    "mean": 0.366809911950098,
+    "mean": 0.510857037751069,
     "method": "bidirectional scalar point-to-segment samples",
     "nearest_point": [
-      563.464452514045,
-      863.587444772578
+      254.50667819621,
+      612.175182540557
     ],
     "sampling_spacing": 0.25,
     "status": "pass",
-    "upper_bound": 2.62374528707011,
+    "upper_bound": 2.62446845144496,
     "valid": true
   },
-  "component3_scalar": {
+  "component4_scalar": {
     "direction": "reference_to_candidate",
-    "maximum": 2.49874528707011,
+    "maximum": 2.49946845144496,
     "maximum_error_bound": 0.125,
     "maximum_point": [
-      561.0,
-      864.0
+      257.0,
+      612.0
     ],
-    "mean": 0.366809911950098,
+    "mean": 0.510857037751069,
     "method": "bidirectional scalar point-to-segment samples",
     "nearest_point": [
-      563.464452514045,
-      863.587444772578
+      254.50667819621,
+      612.175182540557
     ],
     "sampling_spacing": 0.25,
     "valid": true
@@ -45,105 +45,105 @@
       "deviation": {
         "direction": "reference_to_candidate",
         "limit": 3.0,
-        "maximum": 2.182820573927,
+        "maximum": 2.19734798022746,
         "maximum_error_bound": 0.5,
         "maximum_point": [
-          197.0,
-          882.0
+          443.0,
+          346.0
         ],
-        "mean": 0.521287583811183,
+        "mean": 0.406334645462448,
         "method": "bidirectional edge sampling; point-to-segment",
         "nearest_point": [
-          194.882354736328,
-          881.470581054688
+          442.806854248047,
+          343.811157226562
         ],
         "sampling_spacing": 1.0,
         "status": "pass",
-        "upper_bound": 2.682820573927,
+        "upper_bound": 2.69734798022746,
         "valid": true
       },
-      "ms": 955,
+      "ms": 630,
       "status": "PREVIEW_VALID",
       "valid": true,
-      "vertices": 50
+      "vertices": 53
     },
     "auto": {
-      "actual_mode": "adaptive",
+      "actual_mode": "preserve",
       "deviation": {
         "direction": "reference_to_candidate",
         "limit": 3.0,
-        "maximum": 2.182820573927,
-        "maximum_error_bound": 0.5,
+        "maximum": 1.43407712681639,
+        "maximum_error_bound": 1.0,
         "maximum_point": [
-          197.0,
-          882.0
+          483.0,
+          66.0
         ],
-        "mean": 0.521287583811183,
+        "mean": 0.363212752153831,
         "method": "bidirectional edge sampling; point-to-segment",
         "nearest_point": [
-          194.882354736328,
-          881.470581054688
+          484.38818359375,
+          65.6401062011719
         ],
-        "sampling_spacing": 1.0,
+        "sampling_spacing": 2.0,
         "status": "pass",
-        "upper_bound": 2.682820573927,
+        "upper_bound": 2.43407712681639,
         "valid": true
       },
-      "ms": 3228,
+      "ms": 2155,
       "status": "PREVIEW_VALID",
       "valid": true,
-      "vertices": 50
+      "vertices": 48
     },
     "preserve": {
       "actual_mode": "preserve",
       "deviation": {
         "direction": "reference_to_candidate",
         "limit": 3.0,
-        "maximum": 1.4666886981841,
+        "maximum": 1.43407712681639,
         "maximum_error_bound": 1.0,
         "maximum_point": [
-          285.0,
-          610.0
+          483.0,
+          66.0
         ],
-        "mean": 0.427155327258051,
+        "mean": 0.363212752153831,
         "method": "bidirectional edge sampling; point-to-segment",
         "nearest_point": [
-          283.668304443359,
-          610.614624023438
+          484.38818359375,
+          65.6401062011719
         ],
         "sampling_spacing": 2.0,
         "status": "pass",
-        "upper_bound": 2.4666886981841,
+        "upper_bound": 2.43407712681639,
         "valid": true
       },
-      "ms": 1744,
+      "ms": 1083,
       "status": "PREVIEW_VALID",
       "valid": true,
-      "vertices": 44
+      "vertices": 48
     },
     "uniform": {
       "actual_mode": "uniform",
       "deviation": {
         "direction": "reference_to_candidate",
         "limit": 3.0,
-        "maximum": 2.08074189819973,
-        "maximum_error_bound": 0.5,
+        "maximum": 2.66323419038661,
+        "maximum_error_bound": 0.25,
         "maximum_point": [
-          159.0,
-          930.0
+          376.0,
+          240.0
         ],
-        "mean": 0.461692211465735,
+        "mean": 0.40418170010269,
         "method": "bidirectional edge sampling; point-to-segment",
         "nearest_point": [
-          158.237289428711,
-          928.064086914062
+          373.430816650391,
+          240.701507568359
         ],
-        "sampling_spacing": 1.0,
+        "sampling_spacing": 0.5,
         "status": "pass",
-        "upper_bound": 2.58074189819973,
+        "upper_bound": 2.91323419038661,
         "valid": true
       },
-      "ms": 1732,
+      "ms": 1093,
       "status": "PREVIEW_VALID",
       "valid": true,
       "vertices": 62

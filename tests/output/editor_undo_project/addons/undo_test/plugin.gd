@@ -1,8 +1,8 @@
 @tool
 extends EditorPlugin
-const Snapshot = preload("res://addons/polygon_workshop/adapters/polygon2d_snapshot.gd")
-const Writer = preload("res://addons/polygon_workshop/adapters/polygon2d_writer.gd")
-const Preview = preload("res://addons/polygon_workshop/editor/preview_controller.gd")
+const Snapshot = preload("res://addons/polyvela/adapters/polygon2d_snapshot.gd")
+const Writer = preload("res://addons/polyvela/adapters/polygon2d_writer.gd")
+const Preview = preload("res://addons/polyvela/editor/preview_controller.gd")
 func _enter_tree() -> void:
 	call_deferred("run")
 func run() -> void:

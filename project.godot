@@ -10,12 +10,12 @@ config_version=5
 
 [application]
 
-config/name="Polygon Workshop"
+config/name="PolyVela"
 config/features=PackedStringArray("4.7")
 
 [editor_plugins]
 
-enabled=PackedStringArray("res://addons/polygon_workshop/plugin.cfg")
+enabled=PackedStringArray("res://addons/polyvela/plugin.cfg")
 
 [rendering]
 

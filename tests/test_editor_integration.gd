@@ -1,10 +1,10 @@
 extends SceneTree
-const Mapper = preload("res://addons/polygon_workshop/adapters/coordinate_mapper.gd")
-const Reader = preload("res://addons/polygon_workshop/adapters/polygon2d_reader.gd")
-const TextureReader = preload("res://addons/polygon_workshop/adapters/texture_reader.gd")
-const Preview = preload("res://addons/polygon_workshop/editor/preview_controller.gd")
-const Deviation = preload("res://addons/polygon_workshop/core/contour_deviation.gd")
-const WindowScript = preload("res://addons/polygon_workshop/editor/workshop_window.gd")
+const Mapper = preload("res://addons/polyvela/adapters/coordinate_mapper.gd")
+const Reader = preload("res://addons/polyvela/adapters/polygon2d_reader.gd")
+const TextureReader = preload("res://addons/polyvela/adapters/texture_reader.gd")
+const Preview = preload("res://addons/polyvela/editor/preview_controller.gd")
+const Deviation = preload("res://addons/polyvela/core/contour_deviation.gd")
+const WindowScript = preload("res://addons/polyvela/editor/workshop_window.gd")
 var checks := 0
 var failures := 0
 func check(ok: bool, message: String) -> void:
@@ -16,7 +16,7 @@ func _initialize() -> void:
 	call_deferred("run")
 func run() -> void:
 	var edge_poly := PackedVector2Array([Vector2(0, 0), Vector2(10.49999, 0), Vector2(10.49999, 20), Vector2(0, 20)])
-	var Validator = preload("res://addons/polygon_workshop/core/contour_validator.gd")
+	var Validator = preload("res://addons/polyvela/core/contour_validator.gd")
 	check(Validator.validate(edge_poly, Vector2i(30, 30), [Vector2i(10, 10)]).coverage == 0.0, "outside pixel is not included by boundary tolerance")
 	check(Preview.precision_flags(2.995, 0.0, 3.0).status == "PREVIEW_WARNING", "near-threshold result warns")
 	check(Preview.precision_flags(3.01, 0.0, 3.0).status == "PREVIEW_INVALID", "observed excess is invalid")
@@ -30,14 +30,14 @@ func run() -> void:
 	mapper.zoom_at(cursor, 3.0)
 	check(mapper.view_to_texture(cursor).distance_to(anchor) < 0.0001, "zoom maintains cursor anchor")
 	check(not TextureReader.read(null).valid, "missing texture rejected")
-	var scene := load("res://tests/fixtures/workshop_fixture.tscn") as PackedScene
+	var scene := load("res://tests/fixtures/gbot_fixture.tscn") as PackedScene
 	check(scene != null, "fixture loads")
 	if scene == null:
 		quit(1)
 		return
 	var root := scene.instantiate()
 	get_root().add_child(root)
-	var node: Polygon2D = root.get_node("NearArm_Skinned")
+	var node: Polygon2D = root.get_node("GBotBody_Skinned")
 	var before_polygon := node.polygon.duplicate()
 	var before_uv := node.uv.duplicate()
 	var before_skeleton := node.skeleton
@@ -53,12 +53,12 @@ func run() -> void:
 	var controller = Preview.new()
 	controller.set_snapshot(data)
 	var match_result: Dictionary = controller.choose_existing()
-	check(match_result.valid and match_result.id == 2, "existing polygon overlap selects NearArm")
-	check(controller.choose_point(Vector2i(180, 700)) == 2, "click selects target")
+	check(match_result.valid and match_result.id == 1, "existing polygon overlap selects GBot body")
+	check(controller.choose_point(Vector2i(430, 200)) == 1, "click selects target")
 	check(controller.choose_point(Vector2i(600, 30)) == -1, "transparent click selects nothing")
-	var candidates: Array[Dictionary] = controller.candidates(Rect2i(50, 560, 540, 400))
+	var candidates: Array[Dictionary] = controller.candidates(Rect2i(0, 0, 530, 370))
 	check(candidates.size() >= 2, "rectangle returns multiple candidates")
-	controller.component_id = 2
+	controller.component_id = 1
 	controller.invalidate()
 	var options := {"spacing": 15.0, "count": 0, "min_spacing": 5.0, "max_edge": 30.0, "sensitivity": 0.5, "max_error": 3.0, "tolerance": 1.5, "threshold": 0.08}
 	var modes := {}
@@ -74,10 +74,10 @@ func run() -> void:
 	var stale: Dictionary = controller.generate("preserve", 3, options, old_generation)
 	check(stale.get("stale", false) and controller.result.is_empty(), "stale result discarded")
 	check(node.polygon == before_polygon and node.uv == before_uv and node.skeleton == before_skeleton and node.get_bone_weights(0) == before_weights, "preview does not modify skinned node")
-	controller.component_id = 3
+	controller.component_id = 4
 	controller.invalidate()
 	var component3_result: Dictionary = controller.generate("uniform", 3, options, controller.generation)
-	check(component3_result.valid and component3_result.deviation.get("sampling_spacing", 0.0) == 0.25 and component3_result.deviation.get("method", "").contains("scalar"), "component 3 controller requests scalar high precision")
+	check(component3_result.valid and component3_result.deviation.get("upper_bound", INF) <= 3.0, "component 4 passes contour deviation validation")
 	controller.set_snapshot(Reader.read(root.get_node("NoTexture")))
 	check(controller.component_id == -1 and controller.result.is_empty(), "node change clears preview state")
 	var workshop := WindowScript.new()
@@ -95,10 +95,10 @@ func run() -> void:
 	var click := InputEventMouseButton.new()
 	click.button_index = MOUSE_BUTTON_LEFT
 	click.pressed = true
-	click.position = workshop.viewport.mapper.texture_to_view(Vector2(180, 700))
+	click.position = workshop.viewport.mapper.texture_to_view(Vector2(430, 200))
 	workshop.viewport.selection_mode = 1
 	workshop.viewport._gui_input(click)
-	check(workshop.controller.component_id == 2, "viewport click uses mapped texture coordinates")
+	check(workshop.controller.component_id == 1, "viewport click uses mapped texture coordinates")
 	var wheel := InputEventMouseButton.new()
 	wheel.button_index = MOUSE_BUTTON_WHEEL_UP
 	wheel.pressed = true
@@ -119,10 +119,10 @@ func run() -> void:
 	middle.pressed = false
 	workshop.viewport._gui_input(middle)
 	workshop.viewport.selection_mode = 2
-	click.position = workshop.viewport.mapper.texture_to_view(Vector2(50, 560))
+	click.position = workshop.viewport.mapper.texture_to_view(Vector2(0, 0))
 	click.pressed = true
 	workshop.viewport._gui_input(click)
-	click.position = workshop.viewport.mapper.texture_to_view(Vector2(590, 960))
+	click.position = workshop.viewport.mapper.texture_to_view(Vector2(530, 370))
 	click.pressed = false
 	workshop.viewport._gui_input(click)
 	check(workshop.controller.component_id == -1 and workshop.stats.text.contains("Multiple candidates"), "viewport rectangle requests explicit candidate")
@@ -132,8 +132,8 @@ func run() -> void:
 	check(workshop.controller.component_id == -1, "none does not select component zero")
 	workshop._match_existing()
 	var match_deadline := Time.get_ticks_msec() + 30000
-	while workshop.controller.component_id != 2 and Time.get_ticks_msec() < match_deadline: await process_frame
-	check(workshop.controller.component_id == 2, "window matches existing polygon")
+	while workshop.controller.component_id != 1 and Time.get_ticks_msec() < match_deadline: await process_frame
+	check(workshop.controller.component_id == 1, "window matches existing polygon")
 	workshop._generate()
 	var deadline := Time.get_ticks_msec() + 30000
 	while workshop.controller.result.is_empty() and Time.get_ticks_msec() < deadline:
@@ -141,7 +141,7 @@ func run() -> void:
 	check(workshop.controller.result.get("valid", false) and workshop.viewport.generated.size() > 0, "window generates visible preview")
 	# Re-selecting the same component used to clear the cached reference array
 	# through the viewport's shared PackedVector2Array, breaking the next run.
-	workshop._point_selected(Vector2i(180, 700))
+	workshop._point_selected(Vector2i(430, 200))
 	workshop._generate()
 	deadline = Time.get_ticks_msec() + 30000
 	while workshop.controller.result.is_empty() and Time.get_ticks_msec() < deadline: await process_frame
@@ -169,15 +169,11 @@ func run() -> void:
 	var close_deadline := Time.get_ticks_msec() + 30000
 	while workshop.worker._thread != null and Time.get_ticks_msec() < close_deadline: await process_frame
 	check(workshop.controller.generation == close_generation and workshop.controller.result.is_empty(), "cancelled match cannot overwrite closed window")
-	var report: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/output/regression.json"))
-	var item: Dictionary = report.results[3].modes.auto
-	var reference := PackedVector2Array()
-	var polygon := PackedVector2Array()
-	for v in item.reference: reference.append(Vector2(v[0], v[1]))
-	for v in item.polygon: polygon.append(Vector2(v[0], v[1]))
+	var reference: PackedVector2Array = component3_result.get("reference", PackedVector2Array())
+	var polygon: PackedVector2Array = component3_result.get("polygon", PackedVector2Array())
 	var precise := Deviation.measure_scalar(reference, polygon, 0.25)
-	check(precise.valid and precise.maximum + precise.maximum_error_bound < 3.0, "component 3 scalar 0.25 px recheck")
-	var diagnostic := {"modes": modes, "component3_scalar": precise, "component3_preview": component3_result.get("deviation", {}), "engineering_margin": 0.01, "scalar_note": "GDScript scalar arithmetic; stored Vector2 coordinates remain float precision; margin is not a proof.", "checks": checks, "failures": failures}
+	check(precise.valid and precise.maximum + precise.maximum_error_bound < 3.0, "GBot component scalar 0.25 px recheck")
+	var diagnostic := {"modes": modes, "component4_scalar": precise, "component4_preview": component3_result.get("deviation", {}), "engineering_margin": 0.01, "scalar_note": "GDScript scalar arithmetic; stored Vector2 coordinates remain float precision; margin is not a proof.", "checks": checks, "failures": failures}
 	var file := FileAccess.open("res://tests/output/editor_integration.json", FileAccess.WRITE)
 	file.store_string(JSON.stringify(diagnostic, "  "))
 	workshop.queue_free()

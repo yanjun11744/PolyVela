@@ -1,8 +1,8 @@
 extends SceneTree
-const Snapshot = preload("res://addons/polygon_workshop/adapters/polygon2d_snapshot.gd")
-const Compatibility = preload("res://addons/polygon_workshop/adapters/polygon2d_compatibility.gd")
-const Writer = preload("res://addons/polygon_workshop/adapters/polygon2d_writer.gd")
-const Preview = preload("res://addons/polygon_workshop/editor/preview_controller.gd")
+const Snapshot = preload("res://addons/polyvela/adapters/polygon2d_snapshot.gd")
+const Compatibility = preload("res://addons/polyvela/adapters/polygon2d_compatibility.gd")
+const Writer = preload("res://addons/polyvela/adapters/polygon2d_writer.gd")
+const Preview = preload("res://addons/polyvela/editor/preview_controller.gd")
 var checks := 0
 var failures := 0
 func check(condition: bool, label: String) -> void:

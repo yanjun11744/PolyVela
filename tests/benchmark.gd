@@ -1,9 +1,9 @@
 extends SceneTree
-const Alpha = preload("res://addons/polygon_workshop/core/alpha_mask.gd")
-const Components = preload("res://addons/polygon_workshop/core/connected_components.gd")
-const Pipeline = preload("res://addons/polygon_workshop/core/contour_pipeline.gd")
-const Resampler = preload("res://addons/polygon_workshop/core/contour_resampler.gd")
-const Validator = preload("res://addons/polygon_workshop/core/contour_validator.gd")
+const Alpha = preload("res://addons/polyvela/core/alpha_mask.gd")
+const Components = preload("res://addons/polyvela/core/connected_components.gd")
+const Pipeline = preload("res://addons/polyvela/core/contour_pipeline.gd")
+const Resampler = preload("res://addons/polyvela/core/contour_resampler.gd")
+const Validator = preload("res://addons/polyvela/core/contour_validator.gd")
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
 	if args.size() < 2:
@@ -22,7 +22,7 @@ func _initialize() -> void:
 	t = Time.get_ticks_usec()
 	var components := Components.find(mask)
 	result.connected_components_ms = _ms(t)
-	var id := Components.at_point(components, Vector2i(180, 700))
+	var id := Components.at_point(components, Vector2i(430, 200))
 	var c: Dictionary = components[id]
 	var rect := Rect2i(Vector2i.ZERO, image.get_size())
 	t = Time.get_ticks_usec()
