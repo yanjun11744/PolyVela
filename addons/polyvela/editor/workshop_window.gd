@@ -157,6 +157,7 @@ func _build() -> void:
 	var fit_component := _tool_button(tools, "Fit Component", "component", "", "⊡")
 	fit_component.icon = _toolbar_icon("fit")
 	fit_component.text = ""
+	tools.add_child(VSeparator.new())
 	display_menu = MenuButton.new()
 	_localize(display_menu, "Display")
 	display_menu.flat = true
@@ -235,6 +236,7 @@ func _build() -> void:
 	side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	margins.add_child(side)
 	_heading(side, "Contour Settings")
+	side.add_child(HSeparator.new())
 	if Engine.is_editor_hint():
 		var picker := EditorResourcePicker.new()
 		picker.base_type = "Texture2D"

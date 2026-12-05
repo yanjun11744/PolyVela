@@ -11,6 +11,7 @@ var workshop: Window
 var selection: EditorSelection
 var texture_picker: EditorResourcePicker
 var texture_row: HBoxContainer
+var texture_separator: HSeparator
 var quick_mode: OptionButton
 var quick_mode_row: HBoxContainer
 var quick_padding: SpinBox
@@ -32,6 +33,8 @@ func _enter_tree() -> void:
 	selected_label = Label.new()
 	selected_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	dock.add_child(selected_label)
+	texture_separator = HSeparator.new()
+	dock.add_child(texture_separator)
 	texture_picker = EditorResourcePicker.new()
 	texture_picker.base_type = "Texture2D"
 	texture_picker.tooltip_text = locale.text("Choose texture")
@@ -82,6 +85,10 @@ func _enter_tree() -> void:
 	quick_spacing_row.add_child(quick_spacing_label)
 	quick_spacing_row.add_child(quick_spacing)
 	dock.add_child(quick_spacing_row)
+	open_button = Button.new()
+	open_button.text = locale.text("Advanced Settings")
+	open_button.pressed.connect(_open_workshop)
+	dock.add_child(open_button)
 	quick_generate = Button.new()
 	quick_generate.text = locale.text("Generate Preview")
 	quick_generate.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -95,10 +102,6 @@ func _enter_tree() -> void:
 	quick_status = Label.new()
 	quick_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	dock.add_child(quick_status)
-	open_button = Button.new()
-	open_button.text = locale.text("Advanced Settings")
-	open_button.pressed.connect(_open_workshop)
-	dock.add_child(open_button)
 	add_control_to_dock(DOCK_SLOT_RIGHT_UL, dock)
 	workshop = Workshop.new()
 	workshop.visible = false
@@ -161,6 +164,7 @@ func _selection_changed() -> void:
 	texture_picker.edited_resource = node.texture if is_instance_valid(node) else null
 	_syncing_texture = false
 	texture_row.visible = is_instance_valid(node)
+	texture_separator.visible = is_instance_valid(node)
 	open_button.visible = is_instance_valid(node)
 	open_button.disabled = not is_instance_valid(node)
 	quick_mode_row.visible = snapshot.get("valid", false)
