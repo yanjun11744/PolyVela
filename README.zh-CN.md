@@ -27,6 +27,20 @@ PolyVela 可以识别贴图中的独立组件，生成和验证轮廓，并通�
 - 写入前检查像素覆盖、其他组件侵入、几何有效性、预览是否过期及场景兼容性，操作接入 Godot 撤销/重做。
 - 支持中英文界面、缩放输入、选择工具与 Godot 触控板手势。
 
+## 界面预览
+
+### 选择贴图组件
+
+在 PolyVela 侧边面板中通过缩略图列表选择组件。
+
+![PolyVela 侧边面板中的组件缩略图列表](docs/images/component-selection.png)
+
+### 应用轮廓
+
+直接在侧边面板生成并应用轮廓。
+
+![在 Godot 中应用到 Polygon2D 的轮廓](docs/images/contour-applied.png)
+
 ## 安装
 
 1. 在 [Releases](https://github.com/yanjun11744/PolyVela/releases) 下载插件 ZIP，解压到目标 Godot 项目，确保存在 `res://addons/polyvela/plugin.cfg`。

@@ -27,6 +27,20 @@ PolyVela is an editor plugin for selecting a texture component, generating a con
 - **Guarded scene edits** — coverage, foreign-component intrusion, geometry, stale preview and compatibility checks protect the write; changes integrate with Godot Undo/Redo.
 - **Made for the editor** — Chinese and English interface, editable zoom, selection tools, and Godot trackpad gesture support.
 
+## Screenshots
+
+### Select a texture component
+
+Choose a component from the thumbnail list in the PolyVela dock.
+
+![PolyVela dock showing the component thumbnail list](docs/images/component-selection.png)
+
+### Apply a contour
+
+Generate and apply a contour directly from the dock.
+
+![A generated contour applied to a Polygon2D in Godot](docs/images/contour-applied.png)
+
 ## Installation
 
 1. Download the plugin ZIP from [Releases](https://github.com/yanjun11744/PolyVela/releases) and extract it into your Godot project. The resulting path should be `res://addons/polyvela/plugin.cfg`.
