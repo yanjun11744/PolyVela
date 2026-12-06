@@ -6,8 +6,8 @@ const Validator = preload("contour_validator.gd")
 
 # Uses a cropped mask with enough margin for dilation; coordinates returned to
 # callers are always in the original texture coordinate system.
-static func prepare(analysis: Dictionary, id: int, padding: int = 3) -> Dictionary:
-	if not analysis.has("components") or id < 0 or id >= analysis.components.size() or padding < 0 or padding > 20:
+static func prepare(analysis: Dictionary, id: int, padding: int = 3, min_foreign_area: int = 1) -> Dictionary:
+	if not analysis.has("components") or id < 0 or id >= analysis.components.size() or padding < 0 or padding > 20 or min_foreign_area < 1:
 		return {"valid": false, "errors": ["Invalid component or padding."]}
 	var start := Time.get_ticks_usec()
 	var c: Dictionary = analysis.components[id]
@@ -24,8 +24,14 @@ static func prepare(analysis: Dictionary, id: int, padding: int = 3) -> Dictiona
 	if padding > 0:
 		grown.grow_mask(padding, local_rect)
 	var others := []
+	var ignored := []
+	var ignored_components := 0
 	for component in analysis.components:
 		if component.id != id:
+			if component.pixel_count < min_foreign_area:
+				ignored_components += 1
+				ignored.append_array(component.pixels)
+				continue
 			for p in component.pixels:
 				others.append(p)
 				if crop.has_point(p) and grown.get_bitv(p - crop.position):
@@ -39,5 +45,5 @@ static func prepare(analysis: Dictionary, id: int, padding: int = 3) -> Dictiona
 	var check := Validator.validate(reference, size, c.pixels, others, analysis.threshold)
 	if not check.valid:
 		check.errors.push_front("Dense reference failed validation; sampling stopped.")
-	check.merge({"reference": reference, "others": others, "target": c.pixels, "size": size, "id": id, "padding": padding, "crop_origin": crop.position, "processing_time_ms": (Time.get_ticks_usec() - start) / 1000.0})
+	check.merge({"reference": reference, "others": others, "target": c.pixels, "ignored_pixels": ignored, "ignored_component_count": ignored_components, "min_foreign_area": min_foreign_area, "size": size, "id": id, "padding": padding, "crop_origin": crop.position, "processing_time_ms": (Time.get_ticks_usec() - start) / 1000.0})
 	return check

@@ -5,9 +5,11 @@ const Pipeline = preload("contour_pipeline.gd")
 const Reference = preload("contour_reference.gd")
 const SafeSimplify = preload("contour_simplify.gd")
 const Auto = preload("contour_auto.gd")
+const Validator = preload("contour_validator.gd")
 
 var _image: Image
 var _threshold := 0.08
+var _min_foreign_area := 1
 var _analysis := {}
 var _references := {}
 var _simplifications := {}
@@ -25,6 +27,12 @@ func set_threshold(value: float) -> void:
 		_threshold = value
 		_invalidate_analysis()
 
+func set_min_foreign_area(value: int) -> void:
+	if _min_foreign_area != value:
+		_min_foreign_area = value
+		_references = {}
+		_simplifications = {}
+
 func analysis() -> Dictionary:
 	if _analysis.is_empty():
 		_analysis = Pipeline.analyze(_image, _threshold)
@@ -34,7 +42,7 @@ func analysis() -> Dictionary:
 func get_reference(id: int, padding: int) -> Dictionary:
 	var key := "%d:%d" % [id, padding]
 	if not _references.has(key):
-		_references[key] = Reference.prepare(analysis(), id, padding)
+		_references[key] = Reference.prepare(analysis(), id, padding, _min_foreign_area)
 		reference_runs += 1
 	return _references[key]
 
@@ -50,6 +58,7 @@ func get_simplification(id: int, padding: int, tolerance: float, protected: Pack
 	return _simplifications[key]
 
 func generate(id: int, padding: int, mode: String, options: Dictionary = {}) -> Dictionary:
+	set_min_foreign_area(int(options.get("min_foreign_area", 1)))
 	var ref := get_reference(id, padding)
 	if not ref.valid:
 		return {"valid": false, "can_apply": false, "status": "FAILED", "errors": ref.errors, "conflict_component_id": ref.get("conflict_component_id", -1), "conflict_component_pixels": ref.get("conflict_component_pixels", 0), "conflict_pixel": ref.get("conflict_pixel", Vector2i(-1, -1))}
@@ -59,7 +68,20 @@ func generate(id: int, padding: int, mode: String, options: Dictionary = {}) -> 
 	var inputs := options.duplicate()
 	inputs["source"] = simplified.polygon
 	inputs["simplification_fallback"] = not simplified.accepted
-	return Auto.generate(ref.reference, ref.size, ref.target, ref.others, mode, inputs)
+	var result := Auto.generate(ref.reference, ref.size, ref.target, ref.others, mode, inputs)
+	result["ignored_component_count"] = ref.ignored_component_count
+	result["ignored_pixel_count"] = ref.ignored_pixels.size()
+	var included := 0
+	if result.get("valid", false):
+		var bounds := Rect2(result.polygon[0], Vector2.ZERO)
+		for point in result.polygon:
+			bounds = bounds.expand(point)
+		var rows := {}
+		for p in ref.ignored_pixels:
+			if Validator._contains_pixel(result.polygon, p, bounds, rows):
+				included += 1
+	result["ignored_pixels_inside_contour"] = included
+	return result
 
 func _invalidate_analysis() -> void:
 	_analysis = {}

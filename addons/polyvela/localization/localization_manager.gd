@@ -3,6 +3,7 @@ extends RefCounted
 
 # Plugin-local catalog: no TranslationServer locale or project resources are changed.
 const ZH := {
+ "Ignore small foreign regions": "忽略小型独立区域", "Small regions may contain real artwork; they will not be protected from contour coverage.": "小区域可能是有效素材；启用后轮廓可能覆盖这些区域。", "Ignored: %d regions, %d pixels; %d pixels inside contour.": "已忽略 %d 个区域、%d 个像素；其中 %d 个像素在轮廓内。",
  "Component selected. Generate a preview to apply.": "组件已切换；请生成预览后应用。", "Padding reaches a separate %d-pixel area. Reduce padding and generate again.": "留白碰到一处独立的 %d 像素区域；请减小留白后重新生成。",
  "Padding touches another component. Reduce padding and generate the preview again.": "组件已切换，但边缘留白碰到其他组件；请减小留白后重新生成预览。",
  "Clear Bone Data and Apply": "清除骨骼数据并应用", "This removes the node's skeleton path and all stored bone weights before applying the contour. Undo restores them. Continue?": "将清除当前节点的骨架路径和全部骨骼权重，再覆盖原轮廓与 UV。撤销可恢复。是否继续？",

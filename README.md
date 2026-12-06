@@ -59,6 +59,8 @@ Generate and apply a contour directly from the dock.
 
 In the workspace, use the wheel to zoom and middle-drag or Space + drag to pan. The toolbar includes editable zoom, fit-to-texture, fit-to-selection, display options and language selection. Diagnostic information and exports are available from the workspace.
 
+On the current development branch (not yet in v0.5.0), strict validation protects every other opaque region by default. For isolated noise, **More Options → Ignore small foreign regions** opts out of protecting regions below the minimum component area. The preview reports ignored regions, pixels and pixels inside the contour. Small regions can be real artwork: inspect the result before applying. Turn the option off or set the minimum area to 1 for strict validation.
+
 ## Safety and current limits
 
 - A skinned or skeleton-bound node is not overwritten automatically. When compatible, you can create a separate unskinned node, or explicitly confirm clearing stored bone data and applying the contour; Undo restores the original data. PolyVela does not generate skin weights or an internal mesh.
@@ -77,11 +79,14 @@ GODOT=/Applications/Godot.app/Contents/MacOS/Godot
 "$GODOT" --headless --path . --script res://tests/run_tests.gd
 "$GODOT" --headless --path . --script res://tests/test_localized_ui.gd
 "$GODOT" --headless --path . --script res://tests/test_apply_ui.gd
+"$GODOT" --headless --path . --script res://tests/test_noise_policy.gd
 python3 tests/test_editor_quick.py
 python3 tests/test_preview_protection.py
 ```
 
 Set `GODOT` to your Godot executable when running the Python editor integration tests on another system. Test outputs are written under `tests/output/`.
+
+For local development, a test project's `addons/polyvela` can be a relative symbolic link to this repository's plugin directory; preserve the existing copy before switching. Links depend on the relative locations of both projects, so use a ZIP containing actual files for distribution or independent project copies.
 
 ## License and credits
 

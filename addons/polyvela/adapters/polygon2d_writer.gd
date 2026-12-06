@@ -17,7 +17,7 @@ static func prepare(root: Node, node: Polygon2D, baseline: Dictionary, preview: 
 		return {"valid": false, "errors": ["Missing preview settings."]}
 	var image := node.texture.get_image()
 	var analysis := Pipeline.analyze(image, request.threshold)
-	var ref := Reference.prepare(analysis, int(request.component_id), int(request.padding))
+	var ref := Reference.prepare(analysis, int(request.component_id), int(request.padding), int(request.get("min_foreign_area", 1)))
 	if not ref.valid: return {"valid": false, "errors": ref.errors}
 	var polygon: PackedVector2Array = preview.get("polygon", PackedVector2Array()).duplicate()
 	var validation := Validator.validate(polygon, image.get_size(), ref.target, ref.others, request.threshold, 5.0, request.max_edge)
