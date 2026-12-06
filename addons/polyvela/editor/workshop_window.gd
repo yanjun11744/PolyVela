@@ -13,6 +13,7 @@ const Snapshot = preload("../adapters/polygon2d_snapshot.gd")
 const Writer = preload("../adapters/polygon2d_writer.gd")
 const Compatibility = preload("../adapters/polygon2d_compatibility.gd")
 const Reader = preload("../adapters/polygon2d_reader.gd")
+const JointReader = preload("../adapters/skeleton_joint_reader.gd")
 # Scene writes are enabled only after per-preview compatibility checks.
 const RELEASE_WRITES = true
 var writes_enabled := RELEASE_WRITES
@@ -47,9 +48,6 @@ var file_dialog: FileDialog
 var spin := {}
 var rows := {}
 var buttons := {}
-var clear_skin_dialog: ConfirmationDialog
-var _clear_skin_request := {}
-var _clear_skin_node_id := 0
 var node_ref: WeakRef
 var scene_path := ""
 var _refreshing := false
@@ -57,6 +55,9 @@ var worker: Node
 var live_preview: CheckBox
 var ignore_small_components: CheckBox
 var mesh_enabled: CheckBox
+var joint_enabled: CheckBox
+var weight_bone_select: OptionButton
+var _joint_check_elapsed := 0.0
 var debounce: Timer
 var _source_id := 0
 var _image_bytes := PackedByteArray()
@@ -90,6 +91,18 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	if is_instance_valid(worker):
 		worker.shutdown()
+
+func _process(delta: float) -> void:
+	if not visible or not generated_request.has("joint_snapshot") or not controller.result.get("valid", false): return
+	_joint_check_elapsed += delta
+	if _joint_check_elapsed < 0.25: return
+	_joint_check_elapsed = 0.0
+	var node: Node = node_ref.get_ref() if node_ref != null else null
+	if not is_instance_valid(node) or JointReader.read(node) != generated_request.joint_snapshot:
+		_invalidate_preview()
+		_clear_generated()
+		if summary != null: summary.text = locale.text("Skeleton pose changed. Generate the preview again.")
+		_schedule_live()
 
 func _close_preview() -> void:
 	hide()
@@ -293,10 +306,27 @@ func _build() -> void:
 	advanced.add_child(mesh_enabled)
 	mesh_enabled.toggled.connect(func(_value: bool) -> void:
 		if _refreshing: return
+		if is_instance_valid(joint_enabled): joint_enabled.disabled = not _value
 		_invalidate_preview()
 		_schedule_live()
 	)
 	_spin(advanced, "mesh_spacing", "Interior mesh spacing (px)", 5, 200, 1, 30)
+	joint_enabled = CheckBox.new()
+	joint_enabled.disabled = true
+	_localize(joint_enabled, "Refine near skeleton joints (current pose)")
+	advanced.add_child(joint_enabled)
+	joint_enabled.toggled.connect(func(_value: bool) -> void:
+		if _refreshing: return
+		_invalidate_preview()
+		_schedule_live()
+	)
+	_spin(advanced, "joint_radius", "Joint radius (px)", 5, 200, 1, 30)
+	_spin(advanced, "max_influences", "Maximum bones per vertex", 1, 4, 1, 4)
+	weight_bone_select = OptionButton.new()
+	weight_bone_select.disabled = true
+	weight_bone_select.tooltip_text = locale.text("Blue: zero weight; red: full weight.")
+	weight_bone_select.item_selected.connect(_weight_bone_changed)
+	_add_row(advanced, "Weight preview bone", weight_bone_select)
 	_spin(advanced, "tolerance", "Simplification (px)", 0, 10, 0.1, 1.5)
 	_spin(advanced, "error", "Deviation limit (px)", 0.25, 20, 0.25, 3)
 	_spin(advanced, "count", "Target count (0 = spacing)", 0, 5000, 1, 0)
@@ -358,25 +388,6 @@ func _build() -> void:
 	generate.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	side.add_child(generate)
 	buttons["generate"] = generate
-	var clear_apply := Button.new()
-	_localize(clear_apply, "Clear Bone Data and Apply")
-	clear_apply.visible = false
-	clear_apply.disabled = true
-	side.add_child(clear_apply)
-	buttons["clear_apply"] = clear_apply
-	clear_skin_dialog = ConfirmationDialog.new()
-	add_child(clear_skin_dialog)
-	clear_apply.pressed.connect(func() -> void:
-		if clear_apply.disabled: return
-		var selected: Node = node_ref.get_ref() if node_ref != null else null
-		if not is_instance_valid(selected): return
-		_clear_skin_node_id = selected.get_instance_id()
-		_clear_skin_request = generated_request.duplicate(true)
-		clear_skin_dialog.title = locale.text("Clear Bone Data and Apply")
-		clear_skin_dialog.dialog_text = locale.text("This removes the node's skeleton path and all stored bone weights before applying the contour. Undo restores them. Continue?")
-		clear_skin_dialog.popup_centered()
-	)
-	clear_skin_dialog.confirmed.connect(_confirm_clear_skin)
 	side.add_child(HSeparator.new())
 	var bar := HBoxContainer.new()
 	side.add_child(bar)
@@ -400,8 +411,9 @@ func _build() -> void:
 	bar.add_child(apply)
 	_style_primary(apply)
 	var create := Button.new()
+	_localize(create, "Create New Polygon2D")
 	create.disabled = true
-	create.visible = false
+	create.pressed.connect(func() -> void: _apply_contour("new"))
 	buttons["create"] = create
 	bar.add_child(create)
 	file_dialog = FileDialog.new()
@@ -440,12 +452,6 @@ func _tool_button(parent: Control, label: String, action: String, icon_name: Str
 
 func _texture_picker_changed(resource: Resource) -> void:
 	if not _syncing_texture_picker: texture_requested.emit(resource)
-
-func _confirm_clear_skin() -> void:
-	var node: Node = node_ref.get_ref() if node_ref != null else null
-	if not is_instance_valid(node) or node.get_instance_id() != _clear_skin_node_id or generated_request != _clear_skin_request or buttons.clear_apply.disabled:
-		return
-	_apply_contour("clear_skin")
 
 func _sync_texture_picker() -> void:
 	if not is_instance_valid(texture_picker): return
@@ -502,6 +508,7 @@ func _language_changed(index: int) -> void:
 	zoom_edit.tooltip_text = locale.text("Zoom percentage")
 	language_select.tooltip_text = locale.text("Language")
 	ignore_small_components.tooltip_text = locale.text("Small regions may contain real artwork; they will not be protected from contour coverage.")
+	weight_bone_select.tooltip_text = locale.text("Blue: zero weight; red: full weight.")
 	for entry in localized_controls:
 		if is_instance_valid(entry[0]):
 			if entry[0].has_meta("disclosure"):
@@ -562,7 +569,7 @@ func configure_write(root: Node, undo: Object) -> void:
 
 func set_selection(node: Node, snapshot: Dictionary, edited_scene_path: String) -> void:
 	if buttons.has("apply"): buttons.apply.disabled = true
-	if buttons.has("clear_apply"): buttons.clear_apply.disabled = true
+	if buttons.has("create"): buttons.create.disabled = true
 	write_baseline = {}
 	generated_request = {}
 	if is_instance_valid(worker): worker.cancel()
@@ -587,6 +594,8 @@ func set_selection(node: Node, snapshot: Dictionary, edited_scene_path: String) 
 	viewport.generated = PackedVector2Array()
 	viewport.mesh_vertices = PackedVector2Array()
 	viewport.mesh_faces = []
+	viewport.mesh_joints = PackedVector2Array()
+	viewport.mesh_weights = PackedFloat32Array()
 	viewport.components = []
 	viewport.selected_id = -1
 	viewport.deviation_point = []
@@ -620,18 +629,16 @@ func _update_info() -> void:
 	_sync_texture_picker()
 	var data: Dictionary = controller.snapshot
 	if not data.get("valid", false):
-		if buttons.has("clear_apply"): buttons.clear_apply.visible = false
 		info.text = data.get("error", "Select exactly one Polygon2D in the editor.")
 		if summary != null: summary.text = locale.text("Choose a texture to begin.") if node_ref != null else locale.text("Select one Polygon2D.")
 		if safety_notice != null: safety_notice.text = ""
 		title = "PolyVela"
 		return
 	var skin := _skin_notice(data.get("bone_count", 0), data.get("skeleton", ""))
-	if buttons.has("clear_apply"): buttons.clear_apply.visible = not skin.is_empty()
 	if safety_notice != null:
 		safety_notice.text = locale.text("Generate a valid preview before applying.") if writes_enabled else locale.text("Preview-only development version; scene writing is not available.")
 		if not skin.is_empty(): safety_notice.text += "  " + skin
-	if buttons.has("apply"): buttons.apply.text = locale.text("Create New Polygon2D" if not skin.is_empty() else "Apply Contour")
+	if buttons.has("apply"): buttons.apply.text = locale.text("Apply Contour")
 	var texture_name: String = data.texture.resource_path.get_file()
 	if texture_name.is_empty(): texture_name = data.texture.resource_name
 	title = "PolyVela — %s · %s · %d %s" % [data.name, texture_name, data.polygon.size(), locale.text("vertices")]
@@ -639,9 +646,9 @@ func _update_info() -> void:
 
 func _skin_notice(bone_count: int, skeleton: String) -> String:
 	if skeleton.is_empty() and bone_count > 0:
-		return locale.text("Skeleton path is empty, but %d bone entries remain. A separate unskinned node will be created.") % bone_count
+		return locale.text("Skeleton is detached. %d bone entries remain; their weights may not match the new vertices.") % bone_count
 	if bone_count > 0 or not skeleton.is_empty():
-		return locale.text("Skinned node; an independent unskinned node would be created.")
+		return locale.text("Skeleton is bound; applying will regenerate weights and can be undone.")
 	return ""
 
 func _refresh_components() -> void:
@@ -798,7 +805,7 @@ func _invalidate_preview() -> void:
 	_set_status_icon("")
 	preview_event.emit("invalidated", {})
 	if buttons.has("apply"): buttons.apply.disabled = true
-	if buttons.has("clear_apply"): buttons.clear_apply.disabled = true
+	if buttons.has("create"): buttons.create.disabled = true
 
 func _clear_generated() -> void:
 	if buttons.has("apply"): buttons.apply.disabled = true
@@ -808,6 +815,11 @@ func _clear_generated() -> void:
 	viewport.generated = PackedVector2Array()
 	viewport.mesh_vertices = PackedVector2Array()
 	viewport.mesh_faces = []
+	viewport.mesh_joints = PackedVector2Array()
+	viewport.mesh_weights = PackedFloat32Array()
+	if is_instance_valid(weight_bone_select):
+		weight_bone_select.clear()
+		weight_bone_select.disabled = true
 	viewport.reference = PackedVector2Array()
 	viewport.simplified = PackedVector2Array()
 	viewport.deviation_point = []
@@ -826,7 +838,11 @@ func _reset() -> void:
 	_refreshing = true
 	ignore_small_components.button_pressed = false
 	mesh_enabled.button_pressed = false
+	joint_enabled.button_pressed = false
+	joint_enabled.disabled = true
 	spin.mesh_spacing.value = 30
+	spin.joint_radius.value = 30
+	spin.max_influences.value = 4
 	for entry in [["alpha", 0.08], ["area", 10], ["padding", 3], ["tolerance", 1.5], ["error", 3], ["spacing", 15], ["count", 0], ["minimum", 5], ["maximum", 30], ["sensitivity", 0.5]]: spin[entry[0]].value = entry[1]
 	mode_select.select(0)
 	_refreshing = false
@@ -848,6 +864,24 @@ func _start_analysis() -> void:
 	if summary != null: summary.text = stats.text
 	worker.submit(request)
 
+func _mesh_and_skin_options(node: Polygon2D) -> Dictionary:
+	var options := {}
+	if mesh_enabled.button_pressed:
+		options["mesh_enabled"] = true
+		options["mesh_spacing"] = spin.mesh_spacing.value
+	var refine := mesh_enabled.button_pressed and joint_enabled.button_pressed
+	if not node.skeleton.is_empty() or refine:
+		var snapshot := JointReader.read(node)
+		if not snapshot.valid: return snapshot
+		options["joint_snapshot"] = snapshot
+		if refine:
+			options["joints"] = snapshot.joints
+			options["joint_radius"] = spin.joint_radius.value
+		if not node.skeleton.is_empty():
+			options["weights_enabled"] = true
+			options["max_influences"] = int(spin.max_influences.value)
+	return {"valid": true, "options": options}
+
 func _generate() -> void:
 	if node_ref == null or not is_instance_valid(node_ref.get_ref()):
 		stats.text = locale.text("The selected node no longer exists. Select a Polygon2D again.")
@@ -858,9 +892,14 @@ func _generate() -> void:
 	_invalidate_preview()
 	var modes := ["auto", "preserve", "uniform", "adaptive"]
 	var options := {"spacing": spin.spacing.value, "count": int(spin.count.value), "min_spacing": spin.minimum.value, "max_edge": spin.maximum.value, "sensitivity": spin.sensitivity.value, "max_error": spin.error.value, "tolerance": spin.tolerance.value, "threshold": controller.threshold, "min_foreign_area": controller.minimum_area if ignore_small_components.button_pressed else 1}
-	if mesh_enabled.button_pressed:
-		options["mesh_enabled"] = true
-		options["mesh_spacing"] = spin.mesh_spacing.value
+	var extra := _mesh_and_skin_options(node_ref.get_ref())
+	if not extra.valid:
+		var message := locale.text(extra.error)
+		if summary != null: summary.text = message
+		stats.text = message
+		preview_event.emit("failed", {"errors": [message]})
+		return
+	options.merge(extra.options, true)
 	var size: Vector2i = controller.snapshot.texture_size
 	generated_request = options.duplicate(true)
 	generated_request.merge({"generation": controller.generation, "component_id": controller.component_id, "padding": int(spin.padding.value), "mode": modes[mode_select.selected]}, true)
@@ -912,6 +951,12 @@ func _preview_completed(token: int, result: Dictionary) -> void:
 		viewport.queue_redraw()
 		return
 	controller.result = result
+	if result.get("valid", false) and generated_request.has("joint_snapshot"):
+		if JointReader.read(node_ref.get_ref()) != generated_request.joint_snapshot:
+			controller.invalidate()
+			if summary != null: summary.text = locale.text("Skeleton pose changed. Generate the preview again.")
+			preview_event.emit("failed", {"errors": [locale.text("Skeleton pose changed. Generate the preview again.")]})
+			return
 	if not result.valid:
 		_set_status_icon("StatusError")
 		preview_event.emit("failed", result)
@@ -922,7 +967,15 @@ func _preview_completed(token: int, result: Dictionary) -> void:
 	# Keep UI-owned arrays independent of the worker's cached geometry.
 	viewport.generated = result.polygon.duplicate()
 	viewport.mesh_vertices = result.get("mesh", {}).get("vertices", PackedVector2Array()).duplicate()
+	if result.has("skin") and viewport.mesh_vertices.is_empty(): viewport.mesh_vertices = result.polygon.duplicate()
 	viewport.mesh_faces = result.get("mesh", {}).get("polygons", []).duplicate(true)
+	viewport.mesh_joints = result.get("mesh", {}).get("joints", PackedVector2Array()).duplicate()
+	viewport.joint_radius = result.get("mesh", {}).get("joint_radius", 0.0)
+	weight_bone_select.clear()
+	var skin: Dictionary = result.get("skin", {})
+	for path in skin.get("bone_ids", []): weight_bone_select.add_item(path)
+	weight_bone_select.disabled = skin.is_empty()
+	viewport.mesh_weights = skin.get("weights", [])[0].duplicate() if not skin.is_empty() else PackedFloat32Array()
 	viewport.reference = result.reference.duplicate()
 	viewport.simplified = result.simplified.duplicate()
 	viewport.deviation_point = result.deviation.get("maximum_point", [])
@@ -931,21 +984,31 @@ func _preview_completed(token: int, result: Dictionary) -> void:
 	if summary != null: summary.text = "%d → %d %s · %s" % [controller.snapshot.polygon.size(), result.polygon.size(), locale.text("vertices"), locale.text("Contour validation passed") if result.preview_status == "PREVIEW_VALID" else locale.text("Numeric uncertainty; writing unavailable.")]
 	if ignore_small_components.button_pressed and summary != null:
 		summary.text += "\n" + locale.text("Ignored: %d regions, %d pixels; %d pixels inside contour.") % [result.get("ignored_component_count", 0), result.get("ignored_pixel_count", 0), result.get("ignored_pixels_inside_contour", 0)]
+	var source: Polygon2D = node_ref.get_ref()
+	if is_instance_valid(source) and source.skeleton.is_empty() and source.get_bone_count() > 0 and summary != null:
+		summary.text += "\n" + _skin_notice(source.get_bone_count(), str(source.skeleton))
 	if result.has("mesh") and summary != null:
 		summary.text += "\n" + locale.text("Mesh: %d interior vertices, %d triangles; minimum angle %.2f°.") % [result.mesh.internal_vertex_count, result.mesh.quality.triangle_count, result.mesh.quality.minimum_angle_degrees]
+		if result.mesh.quality.minimum_angle_degrees < 5.0:
+			summary.text += "\n" + locale.text("Warning: thin triangles may deform poorly.")
+	if result.has("skin") and summary != null:
+		summary.text += "\n" + locale.text("Experimental weights: %d bones. Test the deformation and edit weights as needed.") % result.skin.bone_ids.size()
 	_refresh_write_state()
 	preview_event.emit("preview", result)
 	var v: Dictionary = result.validation
 	var d: Dictionary = result.deviation
 	stats.text = locale.text("%s — contour validation\nOriginal / generated vertices: %d / %d\nRequested / actual: %s / %s\nFallback: %s (%s)  |  Repairs: %d\nPerimeter / area: %.2f / %.2f\nMin / max / mean edge: %.2f / %.2f / %.2f px\nEdge CV: %.3f\nTarget coverage: %.4f%%  |  Uncovered: %d  |  Foreign: %d\nObserved deviation: %.4f px\nSampling bound: %.4f px  |  Geometric upper: %.4f px\nLimit: %.2f px  |  Sampling step: %.2f px\nEngineering margin: %.3f px (not a proof)\nTime: %.1f ms\n%s") % [result.preview_status, controller.snapshot.polygon.size(), v.vertex_count, result.requested_mode, result.actual_mode, result.fallback_used, result.fallback_reason, result.repair_iterations, v.perimeter, v.area, v.min_edge_length, v.max_edge_length, v.mean_edge_length, v.edge_length_coefficient_of_variation, v.coverage * 100.0, v.uncovered_pixel_count, v.foreign_pixel_count, d.maximum, d.maximum_error_bound, d.upper_bound, spin.error.value, d.sampling_spacing, result.engineering_margin, result.processing_time_ms, result.numeric_uncertainty]
 
+func _weight_bone_changed(index: int) -> void:
+	var skin: Dictionary = controller.result.get("skin", {})
+	var weights: Array = skin.get("weights", [])
+	viewport.mesh_weights = weights[index].duplicate() if index >= 0 and index < weights.size() else PackedFloat32Array()
+	viewport.queue_redraw()
+
 func _refresh_write_state() -> void:
 	if not buttons.has("apply"): return
 	buttons.apply.disabled = true
-	buttons.clear_apply.disabled = true
-	if mesh_enabled.button_pressed:
-		if safety_notice != null: safety_notice.text = locale.text("Experimental mesh is preview only; disable it to apply a contour.")
-		return
+	buttons.create.disabled = true
 	if not writes_enabled:
 		if safety_notice != null: safety_notice.text = locale.text("Preview-only development version; scene writing is not available.")
 		return
@@ -954,22 +1017,17 @@ func _refresh_write_state() -> void:
 	if not is_instance_valid(root) or not is_instance_valid(node) or edit_undo == null:
 		if safety_notice != null: safety_notice.text = locale.text("The selected node no longer exists. Select a Polygon2D again.")
 		return
-	var intent := "new" if node.get_bone_count() > 0 or not node.skeleton.is_empty() else "existing"
+	buttons.apply.text = locale.text("Apply Contour")
 	var eligibility := Compatibility.check(root, node, write_baseline, controller.result, generated_request, generated_request)
-	buttons.clear_apply.visible = node.get_bone_count() > 0 or not node.skeleton.is_empty()
-	buttons.clear_apply.disabled = not eligibility.get("can_clear_skin_and_apply", false)
-	buttons.clear_apply.tooltip_text = "\n".join(eligibility.get("clear_skin_blocking_errors", [])) if buttons.clear_apply.disabled else locale.text("This removes the node's skeleton path and all stored bone weights before applying the contour. Undo restores them. Continue?")
-	var allowed: bool = eligibility.can_create_new_polygon if intent == "new" else eligibility.can_apply_to_existing
-	buttons.apply.disabled = not allowed
+	buttons.apply.disabled = not eligibility.can_apply_to_existing
+	buttons.create.disabled = not eligibility.can_create_new_polygon
 	if safety_notice != null:
-		if allowed:
-			safety_notice.text = _skin_notice(node.get_bone_count(), str(node.skeleton)) if intent == "new" else locale.text("Ready to apply; changes can be undone.")
+		if eligibility.can_apply_to_existing:
+			safety_notice.text = _skin_notice(node.get_bone_count(), str(node.skeleton)) if node.get_bone_count() > 0 or not node.skeleton.is_empty() else locale.text("Ready to apply; changes can be undone.")
 		else:
-			var reasons: Array = eligibility.get("create_blocking_errors", []) if intent == "new" else eligibility.get("blocking_errors", [])
-			safety_notice.text = locale.text("Cannot apply: ") + "; ".join(reasons)
+			safety_notice.text = locale.text("Cannot apply: ") + "; ".join(eligibility.get("blocking_errors", []))
 
 func _apply_contour(explicit_intent: String = "") -> void:
-	if mesh_enabled.button_pressed: return
 	if not writes_enabled:
 		if summary != null: summary.text = locale.text("Preview-only development version; scene writing is not available.")
 		return
@@ -979,26 +1037,31 @@ func _apply_contour(explicit_intent: String = "") -> void:
 		if summary != null: summary.text = locale.text("The selected node no longer exists. Select a Polygon2D again.")
 		return
 	var options := {"spacing": spin.spacing.value, "count": int(spin.count.value), "min_spacing": spin.minimum.value, "max_edge": spin.maximum.value, "sensitivity": spin.sensitivity.value, "max_error": spin.error.value, "tolerance": spin.tolerance.value, "threshold": controller.threshold, "min_foreign_area": controller.minimum_area if ignore_small_components.button_pressed else 1, "generation": controller.generation, "component_id": controller.component_id, "padding": int(spin.padding.value), "mode": ["auto", "preserve", "uniform", "adaptive"][mode_select.selected]}
-	var intent := explicit_intent if explicit_intent == "clear_skin" else "new" if node.get_bone_count() > 0 or not node.skeleton.is_empty() else "existing"
+	var extra := _mesh_and_skin_options(node)
+	if not extra.valid:
+		if summary != null: summary.text = locale.text(extra.error)
+		return
+	options.merge(extra.options, true)
+	var intent := "new" if explicit_intent == "new" else "existing"
 	var prepared := Writer.prepare(root, node, write_baseline, controller.result, generated_request, options, intent)
 	if not prepared.get("valid", false):
 		buttons.apply.disabled = true
-		buttons.clear_apply.disabled = true
+		buttons.create.disabled = true
 		summary.text = str(prepared.get("errors", []))
 		return
-	var outcome := Writer.create_new(edit_undo, root, node, prepared, options) if intent == "new" else Writer.clear_skin_and_apply(edit_undo, root, node, prepared, options) if intent == "clear_skin" else Writer.apply_existing(edit_undo, root, node, prepared, options)
+	var outcome := Writer.create_new(edit_undo, root, node, prepared, options) if intent == "new" else Writer.apply_existing(edit_undo, root, node, prepared, options)
 	if not outcome.get("valid", false):
 		buttons.apply.disabled = true
-		buttons.clear_apply.disabled = true
+		buttons.create.disabled = true
 		summary.text = str(outcome.get("error", ""))
 		return
 	_invalidate_preview()
 	_clear_generated()
-	if intent == "existing" or intent == "clear_skin":
+	if intent == "existing":
 		set_selection(node, Reader.read(node), scene_path)
 		summary.text = locale.text("Contour applied. Use Undo to restore.")
 	else:
-		summary.text = locale.text("Created unskinned polygon: ") + str(outcome.node.name) + ". " + locale.text("The original remains visible; the two nodes overlap.")
+		summary.text = (locale.text("Created skinned mesh: ") if options.get("weights_enabled", false) else locale.text("Created unskinned polygon: ")) + str(outcome.node.name) + ". " + locale.text("The original remains visible; the two nodes overlap.")
 
 func _export() -> void:
 	if not controller.result.get("valid", false):

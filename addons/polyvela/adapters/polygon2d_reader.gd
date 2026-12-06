@@ -23,8 +23,8 @@ static func read(node: Node) -> Dictionary:
 	var reason := ""
 	if p.texture_offset != Vector2.ZERO or not is_zero_approx(p.texture_rotation) or p.texture_scale != Vector2.ONE:
 		reason = "Original contour mapping unavailable: non-default texture transform. Texture preview is still available."
-	elif p.internal_vertex_count != 0 or not p.polygons.is_empty():
-		reason = "Original contour mapping unavailable: internal vertices or custom topology. Texture preview is still available."
+	elif p.internal_vertex_count < 0 or p.internal_vertex_count > maxi(0, p.polygon.size() - 3):
+		reason = "Original contour mapping unavailable: invalid internal vertex count."
 	elif p.uv.size() > 0 and p.uv.size() != p.polygon.size():
 		reason = "Original contour mapping unavailable: UV and polygon vertex counts differ."
 	elif p.uv.is_empty() and p.offset != Vector2.ZERO:
@@ -32,6 +32,8 @@ static func read(node: Node) -> Dictionary:
 	var outline := PackedVector2Array()
 	if reason.is_empty():
 		outline = p.uv.duplicate() if not p.uv.is_empty() else p.polygon.duplicate()
+		if p.internal_vertex_count > 0:
+			outline = outline.slice(0, outline.size() - p.internal_vertex_count)
 		for point in outline:
 			if not is_finite(point.x) or not is_finite(point.y):
 				reason = "Original contour has non-finite UV coordinates; use click or rectangle selection."

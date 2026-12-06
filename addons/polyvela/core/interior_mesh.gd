@@ -8,9 +8,13 @@ const MAX_INTERNAL := 2000
 
 # The boundary is never changed. Interior candidates split existing triangles,
 # so no unconstrained Delaunay edge can cross a concave boundary.
-static func generate(boundary: PackedVector2Array, size: Vector2i, spacing: float, refinement: Rect2 = Rect2(), refinement_factor: float = 0.5) -> Dictionary:
+static func generate(boundary: PackedVector2Array, size: Vector2i, spacing: float, refinement: Rect2 = Rect2(), refinement_factor: float = 0.5, joints: PackedVector2Array = PackedVector2Array(), joint_radius: float = 30.0) -> Dictionary:
  if not is_finite(spacing) or spacing < 2.0 or not is_finite(refinement_factor) or refinement_factor < 0.25 or refinement_factor > 1.0:
   return {"valid": false, "errors": ["Invalid mesh spacing or refinement factor."]}
+ if joints.size() > 64 or not is_finite(joint_radius) or joint_radius <= 0.0:
+  return {"valid": false, "errors": ["Invalid joint count or radius."]}
+ for joint in joints:
+  if not is_finite(joint.x) or not is_finite(joint.y): return {"valid": false, "errors": ["Invalid joint position."]}
  var boundary_check := Validator.validate(boundary, size)
  if not boundary_check.valid:
   return {"valid": false, "errors": boundary_check.errors}
@@ -28,6 +32,9 @@ static func generate(boundary: PackedVector2Array, size: Vector2i, spacing: floa
  if refinement.has_area():
   var selected := bounds.intersection(refinement)
   if selected.has_area(): grids.append({"rect": selected, "step": spacing * refinement_factor})
+ for joint in joints:
+  var selected := bounds.intersection(Rect2(joint - Vector2.ONE * joint_radius, Vector2.ONE * joint_radius * 2.0))
+  if selected.has_area(): grids.append({"rect": selected, "step": spacing * refinement_factor, "joint": joint})
  for grid in grids:
   var rect: Rect2 = grid.rect
   var step: float = grid.step
@@ -38,6 +45,7 @@ static func generate(boundary: PackedVector2Array, size: Vector2i, spacing: floa
   for row in range(rows):
    for column in range(columns):
     var p := Vector2(rect.position.x + (float(column) + 0.5) * step, rect.position.y + (float(row) + 0.5) * step)
+    if grid.has("joint") and p.distance_squared_to(grid.joint) > joint_radius * joint_radius: continue
     if rect.has_point(p) and Geometry2D.is_point_in_polygon(p, boundary): candidates.append(p)
  for p in candidates:
   var triangle_index := -1
@@ -58,7 +66,7 @@ static func generate(boundary: PackedVector2Array, size: Vector2i, spacing: floa
  _improve_triangles(points, triangles)
  var quality := validate(boundary, points, triangles)
  if not quality.valid: return quality
- return {"valid": true, "errors": [], "vertices": points, "uv": points.duplicate(), "polygons": triangles, "internal_vertex_count": points.size() - boundary.size(), "quality": quality, "spacing": spacing, "refinement": refinement, "refinement_factor": refinement_factor}
+ return {"valid": true, "errors": [], "vertices": points, "uv": points.duplicate(), "polygons": triangles, "internal_vertex_count": points.size() - boundary.size(), "quality": quality, "spacing": spacing, "refinement": refinement, "refinement_factor": refinement_factor, "joints": joints.duplicate(), "joint_radius": joint_radius}
 
 static func _strictly_inside(p: Vector2, a: Vector2, b: Vector2, c: Vector2) -> bool:
  var x := (b - a).cross(p - a)

@@ -19,6 +19,8 @@ extends EditorPlugin
 const Snapshot = preload("res://addons/polyvela/adapters/polygon2d_snapshot.gd")
 const Writer = preload("res://addons/polyvela/adapters/polygon2d_writer.gd")
 const Preview = preload("res://addons/polyvela/editor/preview_controller.gd")
+const JointReader = preload("res://addons/polyvela/adapters/skeleton_joint_reader.gd")
+const SkinWeights = preload("res://addons/polyvela/core/skin_weights.gd")
 func _enter_tree() -> void:
 \tcall_deferred("run")
 func run() -> void:
@@ -66,16 +68,35 @@ func run() -> void:
 \t\tremoved = history.undo() and created.get_parent() == null
 \t\trestored = history.redo() and created.get_parent() == root and created.owner == root
 \tif restored: history.undo()
+\tvar skeleton := Skeleton2D.new()
+\tskeleton.name = "Skeleton"
+\troot.add_child(skeleton)
+\tskeleton.owner = root
+\tvar bone := Bone2D.new()
+\tbone.name = "Bone"
+\tbone.set_autocalculate_length_and_angle(false)
+\tbone.rest = Transform2D.IDENTITY
+\tbone.set_length(20)
+\tskeleton.add_child(bone)
+\tbone.owner = root
+\tawait get_tree().process_frame
 \tnode.skeleton = NodePath("../Skeleton")
 \tvar weights := PackedFloat32Array([0.2, 0.4, 0.6, 0.8])
 \tnode.add_bone(NodePath("Bone"), weights)
+\tvar joints := JointReader.read(node)
+\tvar skin_request := request.duplicate(true)
+\tskin_request["joint_snapshot"] = joints
+\tskin_request["weights_enabled"] = true
+\tskin_request["max_influences"] = 4
+\tvar skin_preview := preview.duplicate(true)
+\tskin_preview["skin"] = SkinWeights.generate(preview.polygon, joints.segments, 4)
 \tvar skin_snap := Snapshot.capture(root, node)
-\tvar skin_prepared := Writer.prepare(root, node, skin_snap, preview, request, request, "clear_skin")
-\tvar clear_result := Writer.clear_skin_and_apply(manager, root, node, skin_prepared, request) if skin_prepared.valid else {"valid":false}
-\tvar clear_applied: bool = clear_result.valid and node.get_bone_count() == 0 and node.skeleton.is_empty() and node.polygon == skin_prepared.polygon
-\tvar clear_undone: bool = history.undo() and node.polygon == old_polygon and node.uv == old_uv and node.skeleton == NodePath("../Skeleton") and node.get_bone_count() == 1 and node.get_bone_path(0) == NodePath("Bone") and node.get_bone_weights(0) == weights
-\tvar clear_redone: bool = history.redo() and node.get_bone_count() == 0 and node.skeleton.is_empty() and node.polygon == skin_prepared.polygon
-\twrite_report({"applied": applied, "undone": undone, "redone": redone, "added": added, "removed": removed, "restored": restored, "clear_applied":clear_applied, "clear_undone":clear_undone, "clear_redone":clear_redone, "history_id": id})
+\tvar skin_prepared := Writer.prepare(root, node, skin_snap, skin_preview, skin_request, skin_request, "existing")
+\tvar skin_result := Writer.apply_existing(manager, root, node, skin_prepared, skin_request) if skin_prepared.valid else {"valid":false}
+\tvar skin_applied: bool = skin_result.valid and node.get_bone_count() == 1 and node.skeleton == NodePath("../Skeleton") and node.polygon == skin_prepared.polygon and node.get_bone_weights(0).size() == node.polygon.size()
+\tvar skin_undone: bool = history.undo() and node.polygon == old_polygon and node.uv == old_uv and node.skeleton == NodePath("../Skeleton") and node.get_bone_count() == 1 and node.get_bone_path(0) == NodePath("Bone") and node.get_bone_weights(0) == weights
+\tvar skin_redone: bool = history.redo() and node.skeleton == NodePath("../Skeleton") and node.polygon == skin_prepared.polygon and node.get_bone_weights(0).size() == node.polygon.size()
+\twrite_report({"applied": applied, "undone": undone, "redone": redone, "added": added, "removed": removed, "restored": restored, "skin_applied":skin_applied, "skin_undone":skin_undone, "skin_redone":skin_redone, "history_id": id})
 func write_report(data: Dictionary) -> void:
 \tvar f := FileAccess.open("res://result.json",FileAccess.WRITE)
 \tf.store_string(JSON.stringify(data))
@@ -83,7 +104,7 @@ func write_report(data: Dictionary) -> void:
 ''')
 run = subprocess.run([godot,'--headless','--editor','--path',str(root),'--quit-after','180'], capture_output=True,text=True)
 result = json.loads((root/'result.json').read_text()) if (root/'result.json').exists() else {}
-valid = run.returncode == 0 and all(result.get(k, False) for k in ['applied','undone','redone','added','removed','restored','clear_applied','clear_undone','clear_redone']) and 'SCRIPT ERROR' not in run.stderr and 'ERROR:' not in run.stderr
+valid = run.returncode == 0 and all(result.get(k, False) for k in ['applied','undone','redone','added','removed','restored','skin_applied','skin_undone','skin_redone']) and 'SCRIPT ERROR' not in run.stderr and 'ERROR:' not in run.stderr
 (project/'tests/output/editor_undo_report.json').write_text(json.dumps({'result':result,'valid':valid,'stderr':run.stderr,'exit_code':run.returncode},indent=2))
 print('EditorUndoRedoManager:',result)
 print(run.stderr)

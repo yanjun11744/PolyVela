@@ -76,24 +76,41 @@ func run() -> void:
  window._generate()
  deadline = Time.get_ticks_msec() + 30000
  while window.controller.result.is_empty() and Time.get_ticks_msec() < deadline: await process_frame
- check(not window.buttons.apply.disabled, "compatible skinned source enables new polygon")
- check(window.buttons.clear_apply.visible and not window.buttons.clear_apply.disabled, "explicit clear and apply offered for skinned polygon")
- window.buttons.clear_apply.pressed.emit()
- check(window.clear_skin_dialog.visible and skinned.get_bone_count() == 1 and skinned.polygon == old_polygon, "confirmation opens without modifying source")
- window.clear_skin_dialog.confirmed.emit()
- check(skinned.get_bone_count() == 0 and skinned.polygon != old_polygon, "confirmed action applies and clears bones")
+ check(not window.buttons.apply.disabled and window.buttons.apply.text == window.locale.text("Apply Contour"), "detached bone data offers direct apply")
+ window.buttons.apply.pressed.emit()
+ check(skinned.polygon != old_polygon and skinned.get_bone_count() == 1 and skinned.get_bone_weights(0) == weights, "direct apply preserves detached bone data")
+ check(undo.undo() and skinned.polygon == old_polygon and skinned.get_bone_weights(0) == weights, "undo restores detached contour and retains bones")
+ var skeleton := Skeleton2D.new()
+ skeleton.name = "Skeleton"
+ scene.add_child(skeleton)
+ var bone := Bone2D.new()
+ bone.name = "Bone"
+ bone.set_autocalculate_length_and_angle(false)
+ bone.rest = Transform2D.IDENTITY
+ bone.position = Vector2(80, 100)
+ bone.set_length(100)
+ skeleton.add_child(bone)
+ await process_frame
+ skinned.skeleton = NodePath("../Skeleton")
+ window.set_selection(skinned, Reader.read(skinned), "")
+ window.controller.component_id = 0
+ window._generate()
+ deadline = Time.get_ticks_msec() + 30000
+ while window.controller.result.is_empty() and Time.get_ticks_msec() < deadline: await process_frame
+ check(not window.buttons.apply.disabled and not window.buttons.create.disabled and not window.buttons.has("clear_apply"), "bound node offers apply and create without clear action")
+ window.buttons.apply.pressed.emit()
+ check(skinned.skeleton == NodePath("../Skeleton") and skinned.polygon != old_polygon and skinned.get_bone_weights(0).size() == skinned.polygon.size(), "direct apply regenerates weights and keeps skeleton")
  check(undo.undo() and skinned.polygon == old_polygon and skinned.uv == old_uv and skinned.get_bone_count() == 1 and skinned.get_bone_weights(0) == weights, "undo restores original skin and geometry")
  window.set_selection(skinned, Reader.read(skinned), "")
  window.controller.component_id = 0
  window._generate()
  deadline = Time.get_ticks_msec() + 30000
  while window.controller.result.is_empty() and Time.get_ticks_msec() < deadline: await process_frame
- window.buttons.apply.pressed.emit()
+ window.buttons.create.pressed.emit()
  var created := scene.get_node_or_null("Skinned_Contour") as Polygon2D
- check(created != null and created.get_bone_count() == 0 and skinned.polygon == old_polygon and skinned.get_bone_weights(0) == weights, "create keeps original skin and adds unskinned sibling")
+ check(created != null and created.get_bone_count() == 1 and skinned.polygon == old_polygon and skinned.get_bone_weights(0) == weights, "create keeps original skin and adds skinned sibling")
  if created != null:
-  check(undo.undo() and created.get_parent() == null, "undo removes created sibling")
-  check(undo.redo() and created.get_parent() == scene and created.owner == scene, "redo restores sibling and owner")
+  check(undo.undo() and scene.get_node_or_null("Skinned_Contour") == null, "undo removes created node")
  var ring := Image.create(30, 30, false, Image.FORMAT_RGBA8)
  ring.fill(Color.TRANSPARENT)
  ring.fill_rect(Rect2i(2,2,24,24),Color.WHITE)

@@ -25,6 +25,7 @@ var quick_spacing_label: Label
 var quick_row_labels := {}
 var quick_generate: Button
 var quick_apply: Button
+var quick_create: Button
 var quick_status: Label
 var _quick_stage := ""
 var _syncing_texture := false
@@ -107,6 +108,11 @@ func _enter_tree() -> void:
 	quick_apply.disabled = true
 	quick_apply.pressed.connect(_quick_apply)
 	dock.add_child(quick_apply)
+	quick_create = Button.new()
+	quick_create.text = locale.text("Create New Polygon2D")
+	quick_create.disabled = true
+	quick_create.pressed.connect(_quick_create)
+	dock.add_child(quick_create)
 	quick_status = Label.new()
 	quick_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	dock.add_child(quick_status)
@@ -207,7 +213,9 @@ func _selection_changed() -> void:
 	quick_component_row.visible = snapshot.get("valid", false)
 	quick_generate.visible = snapshot.get("valid", false)
 	quick_apply.visible = snapshot.get("valid", false)
+	quick_create.visible = snapshot.get("valid", false)
 	quick_apply.disabled = true
+	quick_create.disabled = true
 	quick_status.text = locale.text("Choose a texture to begin.") if is_instance_valid(node) and not snapshot.get("valid", false) else ""
 	var root := EditorInterface.get_edited_scene_root()
 	var path := root.scene_file_path if is_instance_valid(root) else ""
@@ -284,6 +292,7 @@ func _quick_generate() -> void:
 	_check_selected_state()
 	if not workshop.controller.snapshot.get("valid", false): return
 	quick_apply.disabled = true
+	quick_create.disabled = true
 	if workshop.controller.component_data.is_empty():
 		_quick_stage = "analysis"
 		quick_status.text = locale.text("Analyzing texture in background…")
@@ -303,6 +312,7 @@ func _quick_event(kind: String, result: Dictionary) -> void:
 	if not is_instance_valid(quick_apply): return
 	if kind == "invalidated":
 		quick_apply.disabled = true
+		quick_create.disabled = true
 		return
 	if kind == "analysis":
 		if _quick_stage == "analysis":
@@ -319,11 +329,13 @@ func _quick_event(kind: String, result: Dictionary) -> void:
 	elif kind == "preview":
 		_quick_stage = ""
 		quick_apply.disabled = workshop.buttons.apply.disabled
+		quick_create.disabled = workshop.buttons.create.disabled
 		quick_apply.text = workshop.buttons.apply.text
 		quick_status.text = workshop.summary.text if not quick_apply.disabled else workshop.safety_notice.text
 	elif kind == "failed":
 		_quick_stage = ""
 		quick_apply.disabled = true
+		quick_create.disabled = true
 		quick_status.text = workshop._preview_error_message(result)
 
 func _quick_apply() -> void:
@@ -334,11 +346,20 @@ func _quick_apply() -> void:
 	_selection_changed()
 	quick_status.text = message
 
+func _quick_create() -> void:
+	if _check_selected_state(): return
+	if quick_create.disabled: return
+	workshop._apply_contour("new")
+	var message: String = workshop.summary.text
+	_selection_changed()
+	quick_status.text = message
+
 func _language_changed(choice: String) -> void:
 	locale.choice = choice
 	for key in quick_row_labels: quick_row_labels[key].text = locale.text(key)
 	open_button.text = locale.text("Advanced Settings")
 	quick_generate.text = locale.text("Generate Preview")
+	quick_create.text = locale.text("Create New Polygon2D")
 	quick_padding.tooltip_text = locale.text("Padding (px)")
 	quick_padding_label.text = locale.text("Padding (px)")
 	quick_spacing_label.text = locale.text("Target spacing (px)")

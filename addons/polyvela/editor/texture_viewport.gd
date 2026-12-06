@@ -14,6 +14,9 @@ var simplified := PackedVector2Array()
 var generated := PackedVector2Array()
 var mesh_vertices := PackedVector2Array()
 var mesh_faces: Array = []
+var mesh_joints := PackedVector2Array()
+var joint_radius := 0.0
+var mesh_weights := PackedFloat32Array()
 var protected := PackedVector2Array()
 var deviation_point: Array = []
 var components: Array = []
@@ -160,7 +163,15 @@ func _draw() -> void:
 				draw_line(mapper.texture_to_view(mesh_vertices[face[i]]), mapper.texture_to_view(mesh_vertices[face[(i + 1) % 3]]), Color(0.2, 0.8, 0.9, 0.65), 1.0)
 		if show_vertices:
 			for i in range(generated.size(), mesh_vertices.size()): draw_circle(mapper.texture_to_view(mesh_vertices[i]), 2.0, Color(0.2, 0.8, 0.9))
+		for joint in mesh_joints:
+			var center: Vector2 = mapper.texture_to_view(joint)
+			draw_arc(center, joint_radius * mapper.zoom, 0.0, TAU, 32, Color(1.0, 0.7, 0.2, 0.6), 1.0)
+			draw_circle(center, 3.5, Color(1.0, 0.7, 0.2))
 	if show_generated: _draw_polygon_line(generated, Color(0.2, 0.65, 1.0), show_vertices)
+	if show_generated and mesh_weights.size() == mesh_vertices.size() and not mesh_weights.is_empty():
+		for i in range(mesh_vertices.size()):
+			var color := Color(0.1, 0.3, 0.95).lerp(Color(1.0, 0.2, 0.1), clampf(mesh_weights[i], 0.0, 1.0))
+			draw_circle(mapper.texture_to_view(mesh_vertices[i]), 3.0, color)
 	if show_protected:
 		for p in protected: draw_circle(mapper.texture_to_view(p), 4, Color(1.0, 0.65, 0.15))
 	if show_errors and deviation_point.size() == 2:

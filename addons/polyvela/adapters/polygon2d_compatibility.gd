@@ -2,8 +2,8 @@
 extends RefCounted
 const Snapshot = preload("polygon2d_snapshot.gd")
 
-# Conservative first version: any scene animation, inherited scene, instance,
-# unknown UV mapping or per-vertex data blocks editing instead of guessing.
+# Reject geometry-affecting animation, inherited scenes, instances, unknown UV
+# mapping, and unsupported per-vertex data instead of guessing how to migrate.
 static func check(root: Node, node: Polygon2D, baseline: Dictionary, preview: Dictionary, request: Dictionary, current: Dictionary) -> Dictionary:
 	var errors: Array[String] = []
 	var warnings: Array[String] = []
@@ -41,26 +41,50 @@ static func check(root: Node, node: Polygon2D, baseline: Dictionary, preview: Di
 			errors.append("Inherited or unreadable scene is not supported.")
 	if node.material != null or node.use_parent_material: errors.append("Custom or inherited materials are not supported.")
 	if not node.vertex_colors.is_empty(): errors.append("Per-vertex colors require migration.")
-	if node.internal_vertex_count != 0 or not node.polygons.is_empty(): errors.append("Internal vertices or custom topology are not supported.")
+	if node.internal_vertex_count < 0 or node.internal_vertex_count > maxi(0, node.polygon.size() - 3):
+		errors.append("Invalid internal vertex count.")
+	for face in node.polygons:
+		if face.size() < 3:
+			errors.append("Invalid existing polygon face.")
+			break
+		for index in face:
+			if index < 0 or index >= node.polygon.size():
+				errors.append("Invalid existing polygon face.")
+				break
 	if node.offset != Vector2.ZERO or node.texture_offset != Vector2.ZERO or node.texture_rotation != 0.0 or node.texture_scale != Vector2.ONE:
 		errors.append("Only default texture mapping and zero polygon offset are supported.")
 	if node.invert_enabled: errors.append("Inverted polygons are not supported.")
 	var custom_uv := not node.uv.is_empty() and node.uv != node.polygon
-	if _has_animation(root): errors.append("Scene contains animations; geometry dependencies require manual review.")
+	if _animation_conflicts(root, node): errors.append("Animation may modify the selected node's geometry or weights.")
 	var direct_errors := errors.duplicate()
 	if custom_uv:
 		direct_errors.append("Custom UV mapping is not supported.")
 		errors.append("Custom UV mapping is not supported.")
-	var has_skin := node.get_bone_count() > 0 or not node.skeleton.is_empty()
-	if has_skin: direct_errors.append("Skinned or skeleton-bound nodes cannot be overwritten.")
-	var clear_errors := errors.duplicate()
-	if custom_uv: clear_errors.erase("Custom UV mapping is not supported.")
-	if not has_skin: clear_errors.append("No bone data or skeleton path to clear.")
+	if not node.skeleton.is_empty() and not request.get("weights_enabled", false): direct_errors.append("A bound node requires regenerated weights.")
+	elif node.skeleton.is_empty() and node.get_bone_count() > 0: warnings.append("Detached bone weights are preserved but may not match the new vertices.")
 	if node == root: errors.append("Cannot create a sibling for the scene root.")
-	return {"can_apply_to_existing": direct_errors.is_empty(), "can_create_new_polygon": errors.is_empty(), "can_clear_skin_and_apply": clear_errors.is_empty(), "blocking_errors": direct_errors, "create_blocking_errors": errors, "clear_skin_blocking_errors": clear_errors, "warnings": warnings}
+	return {"can_apply_to_existing": direct_errors.is_empty(), "can_create_new_polygon": errors.is_empty(), "blocking_errors": direct_errors, "create_blocking_errors": errors, "warnings": warnings}
 
-static func _has_animation(node: Node) -> bool:
-	if node is AnimationMixer and not node.get_animation_list().is_empty(): return true
+static func _animation_conflicts(node: Node, target: Polygon2D) -> bool:
+	if node is AnimationMixer:
+		var mixer: AnimationMixer = node
+		var animation_root := mixer.get_node_or_null(mixer.root_node)
+		for animation_name in mixer.get_animation_list():
+			var animation := mixer.get_animation(animation_name)
+			if animation == null: return true
+			for i in range(animation.get_track_count()):
+				if not animation.track_is_enabled(i): continue
+				if animation_root == null: return true
+				var path := animation.track_get_path(i)
+				var animated := animation_root.get_node_or_null(NodePath(str(path.get_concatenated_names())))
+				if animated == null: return true
+				# Method tracks can mutate any scene data, even from a different node.
+				if animation.track_get_type(i) == Animation.TYPE_METHOD: return true
+				if animated == target:
+					if path.get_subname_count() == 0: return true
+					var property := str(path.get_subname(0))
+					if property in ["polygon", "uv", "polygons", "internal_vertex_count", "texture", "skeleton", "vertex_colors"] or property.begins_with("bones"):
+						return true
 	for child in node.get_children():
-		if _has_animation(child): return true
+		if _animation_conflicts(child, target): return true
 	return false

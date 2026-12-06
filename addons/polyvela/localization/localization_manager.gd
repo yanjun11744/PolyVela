@@ -3,6 +3,13 @@ extends RefCounted
 
 # Plugin-local catalog: no TranslationServer locale or project resources are changed.
 const ZH := {
+ "Skeleton is bound; applying will regenerate weights and can be undone.": "骨骼已绑定；应用时会自动重算权重，并可撤销恢复。",
+ "Blue: zero weight; red: full weight.": "蓝色表示权重为零，红色表示权重为一。",
+ "Weight preview bone": "权重预览骨骼",
+ "Generate automatic weights (experimental)": "生成自动权重（实验性）", "Maximum bones per vertex": "每个顶点的最大骨骼数", "Create Skinned Mesh": "创建蒙皮网格", "Created skinned mesh: ": "已创建蒙皮网格：", "Experimental weights: %d bones. Test the deformation and edit weights as needed.": "实验性权重：%d 根骨骼。请测试变形并按需调整权重。",
+ "Warning: thin triangles may deform poorly.": "提示：网格包含过细三角形，变形效果可能不佳。",
+ "Skeleton is detached. %d bone entries remain; their weights may not match the new vertices.": "骨骼已解除绑定，仍保留 %d 条骨骼数据；其权重可能与新顶点不再对应。",
+ "Refine near skeleton joints (current pose)": "在骨骼关节附近加密（当前姿势）", "Joint radius (px)": "关节影响半径（px）", "Assign a Skeleton2D to preview joint refinement.": "请先为节点指定 Skeleton2D，以预览关节加密。", "Skeleton2D path is invalid.": "Skeleton2D 路径无效。", "Skeleton2D has no bones.": "Skeleton2D 中没有骨骼。", "Bone preview requires the default texture transform.": "骨骼预览需要默认纹理变换。", "Bone preview does not support custom UV mapping.": "骨骼预览暂不支持自定义 UV 映射。", "Polygon and skeleton must share a canvas.": "多边形和骨骼必须位于同一画布。", "Polygon transform is not invertible.": "多边形变换不可逆。", "Bone has a non-finite position.": "骨骼位置不是有限数值。", "Skeleton pose changed. Generate the preview again.": "骨骼姿势已更改，请重新生成预览。",
  "Preview internal mesh (experimental)": "预览内部网格（实验性）", "Interior mesh spacing (px)": "内部网格间距（px）", "Experimental mesh is preview only; disable it to apply a contour.": "实验性网格仅供预览；关闭后可应用轮廓。", "Mesh: %d interior vertices, %d triangles; minimum angle %.2f°.": "网格：%d 个内部顶点，%d 个三角形；最小角度 %.2f°。",
  "Ignore small foreign regions": "忽略小型独立区域", "Small regions may contain real artwork; they will not be protected from contour coverage.": "小区域可能是有效素材；启用后轮廓可能覆盖这些区域。", "Ignored: %d regions, %d pixels; %d pixels inside contour.": "已忽略 %d 个区域、%d 个像素；其中 %d 个像素在轮廓内。",
  "Component selected. Generate a preview to apply.": "组件已切换；请生成预览后应用。", "Padding reaches a separate %d-pixel area. Reduce padding and generate again.": "留白碰到一处独立的 %d 像素区域；请减小留白后重新生成。",

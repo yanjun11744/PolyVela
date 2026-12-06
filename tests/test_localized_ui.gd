@@ -36,11 +36,11 @@ func run() -> void:
 	check(window.status.get_parent() == window.viewport and window.status.mouse_filter == Control.MOUSE_FILTER_IGNORE, "pointer status floats without intercepting input")
 	check(window.advanced.is_ancestor_of(window.stats), "diagnostics are inside advanced settings")
 	check(window.buttons.apply.get_parent() is HBoxContainer, "primary actions share a horizontal row")
-	check(window.buttons.apply.text == "新建多边形" and window.buttons.apply.disabled, "skinned main action locked")
+	check(window.buttons.apply.text == "应用" and window.buttons.create.text == "新建多边形" and window.buttons.apply.disabled, "bound node offers separate localized actions")
 	check(not window.advanced.visible and window.live_preview.button_pressed and not window.buttons.generate.visible, "advanced folded and live on")
 	check(TranslationServer.get_locale() == original_locale, "host game locale unchanged")
 	window._language_changed(2)
-	check(window.mode_select.get_item_text(0) == "Auto" and window.buttons.apply.text == "Create New Polygon2D", "English switch")
+	check(window.mode_select.get_item_text(0) == "Auto" and window.buttons.apply.text == "Apply Contour" and window.buttons.create.text == "Create New Polygon2D", "English switch")
 	window.live_preview.button_pressed = false
 	check(window.buttons.generate.visible, "manual generate shown when live disabled")
 	var unskinned: Polygon2D = scene.get_node("Unskinned")

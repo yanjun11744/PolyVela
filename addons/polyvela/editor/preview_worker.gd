@@ -4,6 +4,7 @@ extends Node
 signal completed(generation: int, result: Dictionary)
 const Preview = preload("preview_controller.gd")
 const InteriorMesh = preload("../core/interior_mesh.gd")
+const SkinWeights = preload("../core/skin_weights.gd")
 var _thread: Thread
 var _lock := Mutex.new()
 var _pending := {}
@@ -119,12 +120,20 @@ func _run() -> void:
 			_preview.invalidate()
 			result = _preview.generate(request.mode, request.padding, request.options, _preview.generation)
 			if result.get("valid", false) and request.options.get("mesh_enabled", false):
-				var mesh := InteriorMesh.generate(result.polygon, Vector2i(request.width, request.height), request.options.get("mesh_spacing", 30.0))
+				var mesh := InteriorMesh.generate(result.polygon, Vector2i(request.width, request.height), request.options.get("mesh_spacing", 30.0), Rect2(), 0.5, request.options.get("joints", PackedVector2Array()), request.options.get("joint_radius", 30.0))
 				if not mesh.valid:
 					result["valid"] = false
 					result["errors"] = mesh.errors
 				else:
 					result["mesh"] = mesh
+			if result.get("valid", false) and request.options.get("weights_enabled", false):
+				var vertices: PackedVector2Array = result.get("mesh", {}).get("vertices", result.polygon)
+				var skin := SkinWeights.generate(vertices, request.options.joint_snapshot.segments, int(request.options.get("max_influences", 4)), 2.0)
+				if not skin.valid:
+					result["valid"] = false
+					result["errors"] = skin.errors
+				else:
+					result["skin"] = skin
 			result["request_node_id"] = request.get("node_id", 0)
 			result["request_generation"] = request.generation
 			result["request_component"] = request.component_id

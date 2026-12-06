@@ -61,12 +61,14 @@ In the workspace, use the wheel to zoom and middle-drag or Space + drag to pan. 
 
 On the current development branch (not yet in v0.5.0), strict validation protects every other opaque region by default. For isolated noise, **More Options → Ignore small foreign regions** opts out of protecting regions below the minimum component area. The preview reports ignored regions, pixels and pixels inside the contour. Small regions can be real artwork: inspect the result before applying. Turn the option off or set the minimum area to 1 for strict validation.
 
-The `dev` branch also has an experimental **Preview internal mesh** option under More Options. It shows triangles and internal vertices, with a spacing control and minimum-angle statistic. Mesh generation runs in the preview worker; applying is disabled while this mode is active. Mesh quality and safe topology writes are still under development, and small angles can remain around dense contour details.
+The `dev` branch also has an experimental **Preview internal mesh** option under More Options. It shows triangles and internal vertices, with a spacing control and minimum-angle statistic. Mesh generation runs in the preview worker and applying a validated result writes the vertices, UVs and topology as one undoable action. Dense contour details can still produce small angles; inspect the warning and result before relying on it for deformation.
+
+With mesh preview enabled, **Refine near skeleton joints** samples more densely within the chosen radius of the selected `Polygon2D`'s assigned `Skeleton2D`. Joint locations use the current editor pose, not the rest pose. A changed pose invalidates the preview. For a bound node, PolyVela automatically recalculates weights by distance to bone segments, supports up to four bones per vertex, and shows each bone's weights from blue (zero) to red (one). Apply updates the original node, or choose **Create New Polygon2D** to keep it unchanged; both actions support Undo. Test deformations and adjust weights manually: distance-based weights are not guaranteed to suit every rig. This experimental workflow supports default texture transforms and identity UV mapping only.
 
 ## Safety and current limits
 
-- A skinned or skeleton-bound node is not overwritten automatically. When compatible, you can create a separate unskinned node, or explicitly confirm clearing stored bone data and applying the contour; Undo restores the original data. PolyVela does not generate skin weights or an internal mesh.
-- Custom UV mapping, custom topology, incompatible texture transforms, animation dependencies and stale previews are conservatively rejected. The checks do not cover every possible project setup.
+- Applying to a skeleton-bound node replaces its weights with automatically generated weights; Undo restores the original geometry and weights. A detached node retains historical bone weights, which may no longer correspond to the new vertices.
+- Custom UV mapping, invalid topology, incompatible texture transforms, animation dependencies and stale previews are conservatively rejected. Compatible existing topology can be replaced and restored with Undo. The checks do not cover every possible project setup.
 - Contour deviation is estimated by bidirectional edge sampling and point-to-segment distances. The reported sampling bound is not a proof covering all floating-point errors.
 - Pixel-center coverage does not guarantee every visual outcome at transparent edges or under texture filtering. Padding that reaches another component is rejected.
 - The workspace has had focused editor testing; complete manual validation of scene switching, light themes and macOS trackpad behavior remains outstanding.
@@ -83,6 +85,11 @@ GODOT=/Applications/Godot.app/Contents/MacOS/Godot
 "$GODOT" --headless --path . --script res://tests/test_apply_ui.gd
 "$GODOT" --headless --path . --script res://tests/test_noise_policy.gd
 "$GODOT" --headless --path . --script res://tests/test_interior_mesh.gd
+"$GODOT" --headless --path . --script res://tests/test_bone_mesh.gd
+"$GODOT" --headless --path . --script res://tests/test_bone_preview.gd
+"$GODOT" --headless --path . --script res://tests/test_mesh_write.gd
+"$GODOT" --headless --path . --script res://tests/test_skin_weights.gd
+"$GODOT" --path . --resolution 128x128 --script res://tests/test_skin_render.gd
 python3 tests/test_editor_quick.py
 python3 tests/test_preview_protection.py
 ```
