@@ -3,6 +3,7 @@ extends RefCounted
 
 # Plugin-local catalog: no TranslationServer locale or project resources are changed.
 const ZH := {
+ "Preview internal mesh (experimental)": "预览内部网格（实验性）", "Interior mesh spacing (px)": "内部网格间距（px）", "Experimental mesh is preview only; disable it to apply a contour.": "实验性网格仅供预览；关闭后可应用轮廓。", "Mesh: %d interior vertices, %d triangles; minimum angle %.2f°.": "网格：%d 个内部顶点，%d 个三角形；最小角度 %.2f°。",
  "Ignore small foreign regions": "忽略小型独立区域", "Small regions may contain real artwork; they will not be protected from contour coverage.": "小区域可能是有效素材；启用后轮廓可能覆盖这些区域。", "Ignored: %d regions, %d pixels; %d pixels inside contour.": "已忽略 %d 个区域、%d 个像素；其中 %d 个像素在轮廓内。",
  "Component selected. Generate a preview to apply.": "组件已切换；请生成预览后应用。", "Padding reaches a separate %d-pixel area. Reduce padding and generate again.": "留白碰到一处独立的 %d 像素区域；请减小留白后重新生成。",
  "Padding touches another component. Reduce padding and generate the preview again.": "组件已切换，但边缘留白碰到其他组件；请减小留白后重新生成预览。",

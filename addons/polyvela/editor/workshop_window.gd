@@ -56,6 +56,7 @@ var _refreshing := false
 var worker: Node
 var live_preview: CheckBox
 var ignore_small_components: CheckBox
+var mesh_enabled: CheckBox
 var debounce: Timer
 var _source_id := 0
 var _image_bytes := PackedByteArray()
@@ -287,6 +288,15 @@ func _build() -> void:
 		if summary != null: summary.text = locale.text("Preview outdated. Generate a new preview before applying.")
 		_schedule_live()
 	)
+	mesh_enabled = CheckBox.new()
+	_localize(mesh_enabled, "Preview internal mesh (experimental)")
+	advanced.add_child(mesh_enabled)
+	mesh_enabled.toggled.connect(func(_value: bool) -> void:
+		if _refreshing: return
+		_invalidate_preview()
+		_schedule_live()
+	)
+	_spin(advanced, "mesh_spacing", "Interior mesh spacing (px)", 5, 200, 1, 30)
 	_spin(advanced, "tolerance", "Simplification (px)", 0, 10, 0.1, 1.5)
 	_spin(advanced, "error", "Deviation limit (px)", 0.25, 20, 0.25, 3)
 	_spin(advanced, "count", "Target count (0 = spacing)", 0, 5000, 1, 0)
@@ -575,6 +585,8 @@ func set_selection(node: Node, snapshot: Dictionary, edited_scene_path: String) 
 	viewport.reference = PackedVector2Array()
 	viewport.simplified = PackedVector2Array()
 	viewport.generated = PackedVector2Array()
+	viewport.mesh_vertices = PackedVector2Array()
+	viewport.mesh_faces = []
 	viewport.components = []
 	viewport.selected_id = -1
 	viewport.deviation_point = []
@@ -794,6 +806,8 @@ func _clear_generated() -> void:
 	# Packed arrays are shared by reference, including arrays in the worker's
 	# reference cache. Replace the display arrays instead of clearing them.
 	viewport.generated = PackedVector2Array()
+	viewport.mesh_vertices = PackedVector2Array()
+	viewport.mesh_faces = []
 	viewport.reference = PackedVector2Array()
 	viewport.simplified = PackedVector2Array()
 	viewport.deviation_point = []
@@ -811,6 +825,8 @@ func _view_action(action: String) -> void:
 func _reset() -> void:
 	_refreshing = true
 	ignore_small_components.button_pressed = false
+	mesh_enabled.button_pressed = false
+	spin.mesh_spacing.value = 30
 	for entry in [["alpha", 0.08], ["area", 10], ["padding", 3], ["tolerance", 1.5], ["error", 3], ["spacing", 15], ["count", 0], ["minimum", 5], ["maximum", 30], ["sensitivity", 0.5]]: spin[entry[0]].value = entry[1]
 	mode_select.select(0)
 	_refreshing = false
@@ -842,6 +858,9 @@ func _generate() -> void:
 	_invalidate_preview()
 	var modes := ["auto", "preserve", "uniform", "adaptive"]
 	var options := {"spacing": spin.spacing.value, "count": int(spin.count.value), "min_spacing": spin.minimum.value, "max_edge": spin.maximum.value, "sensitivity": spin.sensitivity.value, "max_error": spin.error.value, "tolerance": spin.tolerance.value, "threshold": controller.threshold, "min_foreign_area": controller.minimum_area if ignore_small_components.button_pressed else 1}
+	if mesh_enabled.button_pressed:
+		options["mesh_enabled"] = true
+		options["mesh_spacing"] = spin.mesh_spacing.value
 	var size: Vector2i = controller.snapshot.texture_size
 	generated_request = options.duplicate(true)
 	generated_request.merge({"generation": controller.generation, "component_id": controller.component_id, "padding": int(spin.padding.value), "mode": modes[mode_select.selected]}, true)
@@ -902,6 +921,8 @@ func _preview_completed(token: int, result: Dictionary) -> void:
 		return
 	# Keep UI-owned arrays independent of the worker's cached geometry.
 	viewport.generated = result.polygon.duplicate()
+	viewport.mesh_vertices = result.get("mesh", {}).get("vertices", PackedVector2Array()).duplicate()
+	viewport.mesh_faces = result.get("mesh", {}).get("polygons", []).duplicate(true)
 	viewport.reference = result.reference.duplicate()
 	viewport.simplified = result.simplified.duplicate()
 	viewport.deviation_point = result.deviation.get("maximum_point", [])
@@ -910,6 +931,8 @@ func _preview_completed(token: int, result: Dictionary) -> void:
 	if summary != null: summary.text = "%d → %d %s · %s" % [controller.snapshot.polygon.size(), result.polygon.size(), locale.text("vertices"), locale.text("Contour validation passed") if result.preview_status == "PREVIEW_VALID" else locale.text("Numeric uncertainty; writing unavailable.")]
 	if ignore_small_components.button_pressed and summary != null:
 		summary.text += "\n" + locale.text("Ignored: %d regions, %d pixels; %d pixels inside contour.") % [result.get("ignored_component_count", 0), result.get("ignored_pixel_count", 0), result.get("ignored_pixels_inside_contour", 0)]
+	if result.has("mesh") and summary != null:
+		summary.text += "\n" + locale.text("Mesh: %d interior vertices, %d triangles; minimum angle %.2f°.") % [result.mesh.internal_vertex_count, result.mesh.quality.triangle_count, result.mesh.quality.minimum_angle_degrees]
 	_refresh_write_state()
 	preview_event.emit("preview", result)
 	var v: Dictionary = result.validation
@@ -920,6 +943,9 @@ func _refresh_write_state() -> void:
 	if not buttons.has("apply"): return
 	buttons.apply.disabled = true
 	buttons.clear_apply.disabled = true
+	if mesh_enabled.button_pressed:
+		if safety_notice != null: safety_notice.text = locale.text("Experimental mesh is preview only; disable it to apply a contour.")
+		return
 	if not writes_enabled:
 		if safety_notice != null: safety_notice.text = locale.text("Preview-only development version; scene writing is not available.")
 		return
@@ -943,6 +969,7 @@ func _refresh_write_state() -> void:
 			safety_notice.text = locale.text("Cannot apply: ") + "; ".join(reasons)
 
 func _apply_contour(explicit_intent: String = "") -> void:
+	if mesh_enabled.button_pressed: return
 	if not writes_enabled:
 		if summary != null: summary.text = locale.text("Preview-only development version; scene writing is not available.")
 		return

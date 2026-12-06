@@ -61,6 +61,8 @@ In the workspace, use the wheel to zoom and middle-drag or Space + drag to pan. 
 
 On the current development branch (not yet in v0.5.0), strict validation protects every other opaque region by default. For isolated noise, **More Options → Ignore small foreign regions** opts out of protecting regions below the minimum component area. The preview reports ignored regions, pixels and pixels inside the contour. Small regions can be real artwork: inspect the result before applying. Turn the option off or set the minimum area to 1 for strict validation.
 
+The `dev` branch also has an experimental **Preview internal mesh** option under More Options. It shows triangles and internal vertices, with a spacing control and minimum-angle statistic. Mesh generation runs in the preview worker; applying is disabled while this mode is active. Mesh quality and safe topology writes are still under development, and small angles can remain around dense contour details.
+
 ## Safety and current limits
 
 - A skinned or skeleton-bound node is not overwritten automatically. When compatible, you can create a separate unskinned node, or explicitly confirm clearing stored bone data and applying the contour; Undo restores the original data. PolyVela does not generate skin weights or an internal mesh.
@@ -80,6 +82,7 @@ GODOT=/Applications/Godot.app/Contents/MacOS/Godot
 "$GODOT" --headless --path . --script res://tests/test_localized_ui.gd
 "$GODOT" --headless --path . --script res://tests/test_apply_ui.gd
 "$GODOT" --headless --path . --script res://tests/test_noise_policy.gd
+"$GODOT" --headless --path . --script res://tests/test_interior_mesh.gd
 python3 tests/test_editor_quick.py
 python3 tests/test_preview_protection.py
 ```

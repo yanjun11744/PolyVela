@@ -12,6 +12,8 @@ var original := PackedVector2Array()
 var reference := PackedVector2Array()
 var simplified := PackedVector2Array()
 var generated := PackedVector2Array()
+var mesh_vertices := PackedVector2Array()
+var mesh_faces: Array = []
 var protected := PackedVector2Array()
 var deviation_point: Array = []
 var components: Array = []
@@ -152,6 +154,12 @@ func _draw() -> void:
 	if show_reference: _draw_polygon_line(reference, Color(0.75, 0.75, 0.75, 0.65), false)
 	if show_simplified: _draw_polygon_line(simplified, Color(0.35, 0.9, 0.5), false)
 	if show_original: _draw_polygon_line(original, Color(1.0, 0.3, 0.3), false)
+	if show_generated and not mesh_faces.is_empty():
+		for face in mesh_faces:
+			for i in range(3):
+				draw_line(mapper.texture_to_view(mesh_vertices[face[i]]), mapper.texture_to_view(mesh_vertices[face[(i + 1) % 3]]), Color(0.2, 0.8, 0.9, 0.65), 1.0)
+		if show_vertices:
+			for i in range(generated.size(), mesh_vertices.size()): draw_circle(mapper.texture_to_view(mesh_vertices[i]), 2.0, Color(0.2, 0.8, 0.9))
 	if show_generated: _draw_polygon_line(generated, Color(0.2, 0.65, 1.0), show_vertices)
 	if show_protected:
 		for p in protected: draw_circle(mapper.texture_to_view(p), 4, Color(1.0, 0.65, 0.15))

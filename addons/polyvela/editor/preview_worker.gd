@@ -3,6 +3,7 @@ extends Node
 
 signal completed(generation: int, result: Dictionary)
 const Preview = preload("preview_controller.gd")
+const InteriorMesh = preload("../core/interior_mesh.gd")
 var _thread: Thread
 var _lock := Mutex.new()
 var _pending := {}
@@ -117,6 +118,13 @@ func _run() -> void:
 			_preview.component_id = request.component_id
 			_preview.invalidate()
 			result = _preview.generate(request.mode, request.padding, request.options, _preview.generation)
+			if result.get("valid", false) and request.options.get("mesh_enabled", false):
+				var mesh := InteriorMesh.generate(result.polygon, Vector2i(request.width, request.height), request.options.get("mesh_spacing", 30.0))
+				if not mesh.valid:
+					result["valid"] = false
+					result["errors"] = mesh.errors
+				else:
+					result["mesh"] = mesh
 			result["request_node_id"] = request.get("node_id", 0)
 			result["request_generation"] = request.generation
 			result["request_component"] = request.component_id

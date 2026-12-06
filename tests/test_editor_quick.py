@@ -94,6 +94,14 @@ func run() -> void:
  deadline = Time.get_ticks_msec() + 30000
  while plugin._quick_stage != "" and Time.get_ticks_msec() < deadline: await get_tree().process_frame
  var head_at_one: bool = plugin.workshop.controller.result.get("valid", false) and plugin.workshop.controller.component_id == 3
+ plugin.workshop.mesh_enabled.button_pressed = true
+ plugin.quick_generate.pressed.emit()
+ deadline = Time.get_ticks_msec() + 30000
+ while plugin._quick_stage != "" and Time.get_ticks_msec() < deadline: await get_tree().process_frame
+ var mesh_result: Dictionary = plugin.workshop.controller.result.get("mesh", {})
+ var mesh_preview: bool = mesh_result.get("valid", false) and mesh_result.get("internal_vertex_count", 0) > 0 and not plugin.workshop.viewport.mesh_faces.is_empty()
+ var mesh_write_locked: bool = plugin.quick_apply.disabled and plugin.workshop.buttons.apply.disabled and plugin.workshop.buttons.clear_apply.disabled
+ plugin.workshop.mesh_enabled.button_pressed = false
  plugin.quick_padding.value = 3
  if available:
   plugin.quick_component.select(dock_index)
@@ -137,7 +145,7 @@ func run() -> void:
  node.texture = null
  await get_tree().create_timer(0.7).timeout
  var texture_cleared: bool = plugin.texture_picker.edited_resource == null and plugin.workshop.viewport.texture == null and not plugin.workshop.controller.snapshot.get("valid", true) and plugin.quick_apply.disabled
- finish({"noise_opt_in":noise_opt_in,"noise_change_invalidates":noise_change_invalidates,"picker_visible":picker_visible,"stacked_buttons":stacked_buttons,"shared_style":shared_style,"input_expands":input_expands,"assigned":assigned,"undo_texture":undo_texture,"redo_texture":redo_texture,"needs_editor":needs_editor,"parameters_to_window":parameters_to_window,"parameters_to_dock":parameters_to_dock,"components":available,"thumbnail_visible":thumbnail_visible,"dock_thumbnail":dock_thumbnail,"dock_to_window":dock_to_window,"window_to_dock":window_to_dock,"switch_only":switch_only,"padding_explained":padding_explained,"head_at_one":head_at_one,"ready_without_window":ready,"applied":applied,"undo_polygon":undo_poly,"redo_polygon":redo_poly,"matched_existing":matched_existing,"window_picker":window_picker,"undo_window_texture":undo_window_texture,"skin_refreshed":skin_refreshed,"skin_cleared":skin_cleared,"texture_cleared":texture_cleared,"dock_skinned":dock_skinned,"dock_unskinned":dock_unskinned})
+ finish({"mesh_preview":mesh_preview,"mesh_write_locked":mesh_write_locked,"noise_opt_in":noise_opt_in,"noise_change_invalidates":noise_change_invalidates,"picker_visible":picker_visible,"stacked_buttons":stacked_buttons,"shared_style":shared_style,"input_expands":input_expands,"assigned":assigned,"undo_texture":undo_texture,"redo_texture":redo_texture,"needs_editor":needs_editor,"parameters_to_window":parameters_to_window,"parameters_to_dock":parameters_to_dock,"components":available,"thumbnail_visible":thumbnail_visible,"dock_thumbnail":dock_thumbnail,"dock_to_window":dock_to_window,"window_to_dock":window_to_dock,"switch_only":switch_only,"padding_explained":padding_explained,"head_at_one":head_at_one,"ready_without_window":ready,"applied":applied,"undo_polygon":undo_poly,"redo_polygon":redo_poly,"matched_existing":matched_existing,"window_picker":window_picker,"undo_window_texture":undo_window_texture,"skin_refreshed":skin_refreshed,"skin_cleared":skin_cleared,"texture_cleared":texture_cleared,"dock_skinned":dock_skinned,"dock_unskinned":dock_unskinned})
 func finish(data: Dictionary) -> void:
  var file := FileAccess.open("res://result.json",FileAccess.WRITE)
  file.store_string(JSON.stringify(data))
@@ -150,7 +158,7 @@ if first.returncode != 0: raise SystemExit(first.stderr)
 (root / 'project.godot').write_text('config_version=5\n[application]\nconfig/name="PolyVela Quick Test"\n[editor_plugins]\nenabled=PackedStringArray("res://addons/polyvela/plugin.cfg", "res://addons/quick_test/plugin.cfg")\n')
 run = subprocess.run([godot, '--headless', '--editor', '--path', str(root), '--quit-after', '6000'], capture_output=True, text=True, timeout=90)
 result = json.loads((root / 'result.json').read_text()) if (root / 'result.json').exists() else {}
-required = ['noise_opt_in','noise_change_invalidates','picker_visible','stacked_buttons','shared_style','input_expands','assigned','undo_texture','redo_texture','needs_editor','parameters_to_window','parameters_to_dock','components','thumbnail_visible','dock_thumbnail','dock_to_window','window_to_dock','switch_only','padding_explained','head_at_one','ready_without_window','applied','undo_polygon','redo_polygon','matched_existing','window_picker','undo_window_texture','skin_refreshed','skin_cleared','texture_cleared','dock_skinned','dock_unskinned']
+required = ['mesh_preview','mesh_write_locked','noise_opt_in','noise_change_invalidates','picker_visible','stacked_buttons','shared_style','input_expands','assigned','undo_texture','redo_texture','needs_editor','parameters_to_window','parameters_to_dock','components','thumbnail_visible','dock_thumbnail','dock_to_window','window_to_dock','switch_only','padding_explained','head_at_one','ready_without_window','applied','undo_polygon','redo_polygon','matched_existing','window_picker','undo_window_texture','skin_refreshed','skin_cleared','texture_cleared','dock_skinned','dock_unskinned']
 valid = run.returncode == 0 and all(result.get(key, False) for key in required) and 'SCRIPT ERROR' not in run.stderr and 'ERROR:' not in run.stderr
 (project / 'tests/output/editor_quick_report.json').write_text(json.dumps({'result': result, 'valid': valid, 'stderr': run.stderr, 'exit_code': run.returncode}, ensure_ascii=False, indent=2))
 print('Editor quick workflow:',result)
