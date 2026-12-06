@@ -3,6 +3,8 @@ extends RefCounted
 
 # Plugin-local catalog: no TranslationServer locale or project resources are changed.
 const ZH := {
+ "Distance from each bone segment; vertices outside all radii use the nearest bone.": "以骨骼线段为中心计算距离；超出所有影响范围的顶点使用最近的骨骼。",
+ "Bone influence radius (px)": "骨骼影响半径（px）", "%d vertices outside the radius use their nearest bone.": "%d 个顶点超出影响半径，已分配给最近的骨骼。",
  "Skeleton is bound; applying will regenerate weights and can be undone.": "骨骼已绑定；应用时会自动重算权重，并可撤销恢复。",
  "Blue: zero weight; red: full weight.": "蓝色表示权重为零，红色表示权重为一。",
  "Weight preview bone": "权重预览骨骼",

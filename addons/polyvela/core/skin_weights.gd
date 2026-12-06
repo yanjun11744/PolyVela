@@ -4,8 +4,8 @@ extends RefCounted
 # Independent of scene objects; endpoints and vertices must use the same space.
 # Returns one weight array per input bone. A caller must explicitly decide how
 # these weights map to a Skeleton2D and must validate the scene before writing.
-static func generate(vertices: PackedVector2Array, bones: Array, max_influences: int = 4, falloff: float = 2.0) -> Dictionary:
- if vertices.is_empty() or bones.is_empty() or bones.size() > 256 or max_influences < 1 or max_influences > 4 or not is_finite(falloff) or falloff < 0.5 or falloff > 8.0:
+static func generate(vertices: PackedVector2Array, bones: Array, max_influences: int = 4, falloff: float = 2.0, influence_radius: float = 80.0) -> Dictionary:
+ if vertices.is_empty() or bones.is_empty() or bones.size() > 256 or max_influences < 1 or max_influences > 4 or not is_finite(falloff) or falloff < 0.5 or falloff > 8.0 or not is_finite(influence_radius) or influence_radius <= 0.0:
   return {"valid": false, "errors": ["Invalid vertices, bones, or weight parameters."]}
  var ids := {}
  var weights: Array[PackedFloat32Array] = []
@@ -20,6 +20,7 @@ static func generate(vertices: PackedVector2Array, bones: Array, max_influences:
   values.resize(vertices.size())
   values.fill(0.0)
   weights.append(values)
+ var fallback_vertex_count := 0
  for vertex_index in range(vertices.size()):
   var point := vertices[vertex_index]
   if not is_finite(point.x) or not is_finite(point.y):
@@ -40,13 +41,21 @@ static func generate(vertices: PackedVector2Array, bones: Array, max_influences:
   var factors := PackedFloat64Array()
   var total := 0.0
   for i in range(count):
-   # Ratio form avoids overflow for vertices exactly on a segment.
-   var factor := pow(minimum / maxf(distance_floor, nearest[i].distance), falloff)
+   var distance: float = nearest[i].distance
+   var taper := maxf(0.0, 1.0 - (distance / influence_radius) ** 2)
+   # Compact support removes distant bones; the ratio avoids overflow at zero.
+   var factor := pow(minimum / maxf(distance_floor, distance), falloff) * taper * taper
    factors.append(factor)
    total += factor
+  if total <= 0.000000000001:
+   # Every vertex needs a weight even if the radius reaches no bone.
+   fallback_vertex_count += 1
+   factors.fill(0.0)
+   factors[0] = 1.0
+   total = 1.0
   for i in range(count):
    var bone_index: int = nearest[i].index
    var bone_weights: PackedFloat32Array = weights[bone_index]
    bone_weights[vertex_index] = factors[i] / total
    weights[bone_index] = bone_weights
- return {"valid": true, "errors": [], "weights": weights, "bone_ids": bones.map(func(bone: Dictionary) -> String: return str(bone.id)), "max_influences": max_influences, "falloff": falloff}
+ return {"valid": true, "errors": [], "weights": weights, "bone_ids": bones.map(func(bone: Dictionary) -> String: return str(bone.id)), "max_influences": max_influences, "falloff": falloff, "influence_radius": influence_radius, "fallback_vertex_count": fallback_vertex_count}

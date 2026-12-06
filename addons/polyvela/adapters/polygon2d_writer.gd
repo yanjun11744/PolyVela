@@ -46,7 +46,7 @@ static func prepare(root: Node, node: Polygon2D, baseline: Dictionary, preview: 
 	if request.get("weights_enabled", false):
 		if not request.has("joint_snapshot") or node.skeleton.is_empty():
 			return {"valid": false, "errors": ["Automatic skinning requires an assigned skeleton."]}
-		skin = SkinWeights.generate(polygon, request.joint_snapshot.segments, int(request.get("max_influences", 4)), 2.0)
+		skin = SkinWeights.generate(polygon, request.joint_snapshot.segments, int(request.get("max_influences", 4)), 2.0, request.get("influence_radius", 80.0))
 		if not skin.valid or not preview.has("skin") or skin != preview.skin:
 			return {"valid": false, "errors": ["Automatic weights failed validation or preview changed."]}
 	var uv := polygon.duplicate()

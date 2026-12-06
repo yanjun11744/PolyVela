@@ -322,6 +322,8 @@ func _build() -> void:
 	)
 	_spin(advanced, "joint_radius", "Joint radius (px)", 5, 200, 1, 30)
 	_spin(advanced, "max_influences", "Maximum bones per vertex", 1, 4, 1, 4)
+	_spin(advanced, "influence_radius", "Bone influence radius (px)", 1, 2000, 1, 80)
+	spin.influence_radius.tooltip_text = locale.text("Distance from each bone segment; vertices outside all radii use the nearest bone.")
 	weight_bone_select = OptionButton.new()
 	weight_bone_select.disabled = true
 	weight_bone_select.tooltip_text = locale.text("Blue: zero weight; red: full weight.")
@@ -509,6 +511,7 @@ func _language_changed(index: int) -> void:
 	language_select.tooltip_text = locale.text("Language")
 	ignore_small_components.tooltip_text = locale.text("Small regions may contain real artwork; they will not be protected from contour coverage.")
 	weight_bone_select.tooltip_text = locale.text("Blue: zero weight; red: full weight.")
+	spin.influence_radius.tooltip_text = locale.text("Distance from each bone segment; vertices outside all radii use the nearest bone.")
 	for entry in localized_controls:
 		if is_instance_valid(entry[0]):
 			if entry[0].has_meta("disclosure"):
@@ -843,6 +846,7 @@ func _reset() -> void:
 	spin.mesh_spacing.value = 30
 	spin.joint_radius.value = 30
 	spin.max_influences.value = 4
+	spin.influence_radius.value = 80
 	for entry in [["alpha", 0.08], ["area", 10], ["padding", 3], ["tolerance", 1.5], ["error", 3], ["spacing", 15], ["count", 0], ["minimum", 5], ["maximum", 30], ["sensitivity", 0.5]]: spin[entry[0]].value = entry[1]
 	mode_select.select(0)
 	_refreshing = false
@@ -880,6 +884,7 @@ func _mesh_and_skin_options(node: Polygon2D) -> Dictionary:
 		if not node.skeleton.is_empty():
 			options["weights_enabled"] = true
 			options["max_influences"] = int(spin.max_influences.value)
+			options["influence_radius"] = spin.influence_radius.value
 	return {"valid": true, "options": options}
 
 func _generate() -> void:
@@ -993,6 +998,8 @@ func _preview_completed(token: int, result: Dictionary) -> void:
 			summary.text += "\n" + locale.text("Warning: thin triangles may deform poorly.")
 	if result.has("skin") and summary != null:
 		summary.text += "\n" + locale.text("Experimental weights: %d bones. Test the deformation and edit weights as needed.") % result.skin.bone_ids.size()
+		if result.skin.fallback_vertex_count > 0:
+			summary.text += "\n" + locale.text("%d vertices outside the radius use their nearest bone.") % result.skin.fallback_vertex_count
 	_refresh_write_state()
 	preview_event.emit("preview", result)
 	var v: Dictionary = result.validation

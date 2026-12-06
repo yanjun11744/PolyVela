@@ -36,6 +36,7 @@ func run() -> void:
  var result: Dictionary = window.controller.result
  check(result.get("valid", false), "GBot skinned preview succeeds: " + str(result.get("errors", [])))
  if result.get("valid", false):
+  print("GBot skin radius: ", result.skin.influence_radius, "; vertices: ", result.mesh.vertices.size(), "; nearest-bone fallback: ", result.skin.fallback_vertex_count)
   check(result.mesh.joints.size() == 2 and window.viewport.mesh_joints.size() == 2, "actual skeleton joints shown")
   check(result.has("skin") and result.skin.weights.size() == 2 and window.viewport.mesh_weights.size() == result.mesh.vertices.size(), "automatic weights calculated and visible")
   check(result.mesh.internal_vertex_count > 0 and not window.buttons.apply.disabled, "mesh generated and validated for a new node")
@@ -78,6 +79,9 @@ func run() -> void:
   var altered := result.duplicate(true)
   altered.skin.weights[0] = PackedFloat32Array([1.0])
   check(not Writer.prepare(scene,node,window.write_baseline,altered,window.generated_request,window.generated_request,"new").valid, "tampered weights rejected")
+  var changed_radius := window.generated_request.duplicate(true)
+  changed_radius.influence_radius += 1.0
+  check(not Writer.prepare(scene,node,window.write_baseline,result,window.generated_request,changed_radius,"new").valid, "changing influence radius rejects stale preview")
   bone.position += Vector2(5,0)
   check(not Writer.prepare(scene,node,window.write_baseline,result,window.generated_request,window.generated_request,"new").valid, "changed pose rejects stale weights")
   window.show()

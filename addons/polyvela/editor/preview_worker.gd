@@ -128,7 +128,7 @@ func _run() -> void:
 					result["mesh"] = mesh
 			if result.get("valid", false) and request.options.get("weights_enabled", false):
 				var vertices: PackedVector2Array = result.get("mesh", {}).get("vertices", result.polygon)
-				var skin := SkinWeights.generate(vertices, request.options.joint_snapshot.segments, int(request.options.get("max_influences", 4)), 2.0)
+				var skin := SkinWeights.generate(vertices, request.options.joint_snapshot.segments, int(request.options.get("max_influences", 4)), 2.0, request.options.get("influence_radius", 80.0))
 				if not skin.valid:
 					result["valid"] = false
 					result["errors"] = skin.errors
