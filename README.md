@@ -3,7 +3,7 @@
 <p align="center"><strong>Turn transparent textures into editable Polygon2D contours, right inside Godot.</strong></p>
 
 <p align="center">
-  <a href="https://github.com/yanjun11744/PolyVela/releases/tag/v0.5.0"><img alt="Release: 0.5.0 preview" src="https://img.shields.io/badge/release-0.5.0%20preview-5865F2?style=flat-square"></a>
+  <a href="https://github.com/yanjun11744/PolyVela/releases/tag/v1.0.0"><img alt="Release: 1.0.0" src="https://img.shields.io/badge/release-1.0.0-5865F2?style=flat-square"></a>
   <img alt="Tested with Godot 4.7.2" src="https://img.shields.io/badge/tested%20with-Godot%204.7.2-478CBF?style=flat-square&amp;logo=godotengine&amp;logoColor=white">
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-3DA639?style=flat-square"></a>
   <img alt="Languages: English and Chinese" src="https://img.shields.io/badge/languages-English%20%7C%20%E4%B8%AD%E6%96%87-6C757D?style=flat-square">
@@ -14,9 +14,9 @@ PolyVela is an editor plugin for selecting a texture component, generating a con
 [简体中文](README.zh-CN.md) · [Releases](https://github.com/yanjun11744/PolyVela/releases) · [Report an issue](https://github.com/yanjun11744/PolyVela/issues)
 
 > [!IMPORTANT]
-> **Early preview · Godot 4.7.2**
+> **Stable contour workflow · Godot 4.7.2**
 >
-> Scene writes are guarded, but full interactive validation across platforms and editor configurations is still in progress. Try PolyVela on a copy of your scene first.
+> Contour generation, validation and undoable scene writes are available. Internal mesh generation and automatic skin weights remain advanced workflows: review the mesh, test deformation and keep a scene copy before using them on production rigs.
 
 ## Highlights
 
@@ -59,11 +59,11 @@ Generate and apply a contour directly from the dock.
 
 In the workspace, use the wheel to zoom and middle-drag or Space + drag to pan. The toolbar includes editable zoom, fit-to-texture, fit-to-selection, display options and language selection. Diagnostic information and exports are available from the workspace.
 
-On the current development branch (not yet in v0.5.0), strict validation protects every other opaque region by default. For isolated noise, **More Options → Ignore small foreign regions** opts out of protecting regions below the minimum component area. The preview reports ignored regions, pixels and pixels inside the contour. Small regions can be real artwork: inspect the result before applying. Turn the option off or set the minimum area to 1 for strict validation.
+Strict validation protects every other opaque region by default. For isolated noise, **More Options → Ignore small foreign regions** opts out of protecting regions below the minimum component area. The preview reports ignored regions, pixels and pixels inside the contour. Small regions can be real artwork: inspect the result before applying. Turn the option off or set the minimum area to 1 for strict validation.
 
-The `dev` branch also has an experimental **Preview internal mesh** option under More Options. It shows triangles and internal vertices, with a spacing control and minimum-angle statistic. Mesh generation runs in the preview worker and applying a validated result writes the vertices, UVs and topology as one undoable action. Dense contour details can still produce small angles; inspect the warning and result before relying on it for deformation.
+The **Preview internal mesh** option under More Options shows triangles and internal vertices, with a spacing control and minimum-angle statistic. Applying a validated result writes the vertices, UVs and topology as one undoable action. Dense contour details can still produce small angles; inspect the warning and result before relying on it for deformation.
 
-With mesh preview enabled, **Refine near skeleton joints** samples more densely within the chosen radius of the selected `Polygon2D`'s assigned `Skeleton2D`. Joint locations use the current editor pose, not the rest pose. A changed pose invalidates the preview. For a bound node, PolyVela automatically recalculates weights by distance to bone segments, supports up to four bones per vertex, and shows each bone's weights from blue (zero) to red (one). **Bone influence radius** limits the distance of influence; vertices outside every radius use the nearest bone and are counted in the preview. Apply updates the original node, or choose **Create New Polygon2D** to keep it unchanged; both actions support Undo. Test deformations and adjust weights manually: distance-based weights are not guaranteed to suit every rig. This experimental workflow supports default texture transforms and identity UV mapping only.
+With mesh preview enabled, **Refine near skeleton joints** samples more densely within the chosen radius of the selected `Polygon2D`'s assigned `Skeleton2D`. Joint locations use the current editor pose, not the rest pose. A changed pose invalidates the preview. For a bound node, PolyVela recalculates weights by distance to bone segments, supports up to four bones per vertex, and shows each bone's weights from blue (zero) to red (one). **Bone influence radius** limits the distance of influence; vertices outside every radius use the nearest bone and are counted in the preview. Apply updates the original node, or choose **Create New Polygon2D** to keep it unchanged; both actions support Undo. Test deformations and adjust weights manually: distance-based weights are not guaranteed to suit every rig. This workflow supports default texture transforms and identity UV mapping only.
 
 ## Safety and current limits
 
